@@ -1,0 +1,1 @@
+"""API v1 package: aggregates routers mounted under the /api/v1 prefix."""

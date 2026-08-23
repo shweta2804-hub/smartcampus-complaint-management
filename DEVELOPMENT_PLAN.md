@@ -1,0 +1,268 @@
+# SmartCampus — Development Plan
+
+## Scope
+
+- **Semester 1 (Phases 1–19):** a complete, working, cloud-deployed system — React frontend, FastAPI backend, PostgreSQL, JWT/RBAC, complaint management, Smart Engine, SLA/escalation, notifications, dashboards, analytics, audit logging, Docker, real cloud deployment, health checks, monitoring, tests.
+- **Semester 2 (Phases 20–27):** cloud-native extension — S3/SQS providers, load balancing, Kubernetes, HPA, CI/CD, perf testing, security hardening, high availability and disaster recovery.
+
+The Semester 1 system is designed so Semester 2 features (e.g., SQS, S3, K8s) can be added **without rewriting application logic**.
+
+## Working Method (rules for the implementation agent — Cline)
+
+Before every phase:
+
+1. Explain what will be implemented.
+2. List files that will be created/modified.
+3. List database changes.
+4. List APIs being added.
+5. Explain how the feature fits the architecture.
+6. Explain how it will be tested.
+
+After every phase:
+
+1. Run tests.
+2. Run lint/type checks where applicable.
+3. Check for errors.
+4. Fix implementation issues.
+5. Update documentation.
+6. Confirm the application still runs.
+
+### Hard rules
+
+- Never build the whole application at once; work phase-by-phase in order.
+- Do not modify unrelated modules.
+- Do not delete existing work without checking it first.
+- Do not introduce unnecessary dependencies.
+- Do not introduce microservices without explicit approval.
+- No external LLM/AI API just to "look intelligent" — the Smart Engine stays deterministic and explainable.
+- Business logic stays separate from cloud-provider-specific code.
+- Never hardcode passwords, JWT secrets, DB/cloud credentials.
+
+## Phase Overview
+
+| Phase | Title                                | Sem | Primary Deliverable                                    |
+| ----- | ------------------------------------ | --- | ------------------------------------------------------ |
+| 1     | Architecture + repository setup      | 1   | Git repo, docs, scaffolding, Docker skeleton           |
+| 2     | Database + Alembic                   | 1   | Full schema + first migration                          |
+| 3     | Authentication + RBAC                | 1   | JWT auth, roles, seed data                             |
+| 4     | Users + Departments + Categories     | 1   | Admin CRUD modules                                     |
+| 5     | Complaint Management                 | 1   | Complaint lifecycle CRUD                               |
+| 6     | Attachments + Storage abstraction    | 1   | `StorageService` (local + s3)                          |
+| 7     | Smart Classification                 | 1   | `RuleBasedClassifier`                                  |
+| 8     | Priority Engine                      | 1   | explainable priority scores                            |
+| 9     | Routing + Staff Assignment           | 1   | `RoutingEngine` + `AssignmentEngine`                   |
+| 10    | Duplicate Detection                  | 1   | similarity + master incident groups                    |
+| 11    | SLA + Escalation                     | 1   | SLA rules, deadlines, escalation chain                 |
+| 12    | Redis + Background Worker            | 1   | `QueueService` + worker process + watchdog             |
+| 13    | Notifications                        | 1   | in-app + email notifications                           |
+| 14    | Dashboards                           | 1   | student/staff/admin UI                                 |
+| 15    | Analytics + Audit Logs               | 1   | metrics endpoints + audit trail                        |
+| 16    | Docker + Docker Compose              | 1   | local one-command dev environment                      |
+| 17    | First Cloud Deployment               | 1   | live HTTPS deployment (Oracle Cloud primary)           |
+| 18    | Cloud Monitoring + Health Checks     | 1   | liveness/readiness, structured logging, uptime        |
+| 19    | Testing + Security Hardening         | 1   | pytest coverage, security audit                        |
+| 20    | Cloud storage optimization           | 2   | presigned URLs, lifecycle policies                     |
+| 21    | Cloud queue integration              | 2   | `SQSQueue` behind `QueueService`                       |
+| 22    | Load balancing                       | 2   | multi-instance API, reverse proxy LB                   |
+| 23    | Kubernetes                           | 2   | manifests, ConfigMaps, Secrets, Ingress                |
+| 24    | Autoscaling                          | 2   | HPA on API/worker                                      |
+| 25    | CI/CD                                | 2   | GitHub Actions build→registry→deploy                   |
+| 26    | Performance testing                  | 2   | load tests, tuning                                 |
+| 27    | HA / Disaster recovery               | 2   | backups, multi-AZ, restore drills                      |
+
+## Detailed Phase Specifications (Semester 1)
+
+### Phase 1 — Architecture + Repository Setup
+
+- **Goal:** git repo, documentation committed, scaffolding, plain FastAPI "hello-world" + React Vite skeleton, Dockerfiles and compose skeleton.
+- **Files:** `.gitignore`, `.env.example`, `README.md`, `ARCHITECTURE.md`, `DEVELOPMENT_PLAN.md`, `DATABASE_SCHEMA.md`, `backend/Dockerfile`, `backend/app/main.py`, `frontend/Dockerfile`, `frontend/` (Vite+TS), `docker-compose.yml`.
+- **DB changes:** none.
+- **APIs:** `GET /api/v1/health/live` (green check).
+- **Architecture fit:** proves the monolith + two-process (api/worker) container skeleton before business logic.
+- **Testing:** app boots via `docker compose up`; health route returns 200.
+
+### Phase 2 — Database + Alembic
+
+- **Goal:** full normalized schema (see `DATABASE_SCHEMA.md`) as the first Alembic migration; enums, FKs, indexes, constraints; seed-data framework.
+- **Files:** `backend/app/db/` (`session.py`, `base.py`), `backend/app/models/*`, `backend/alembic/` (env.py + initial revision).
+- **DB changes:** create all 13–14 tables (schema only; no ORM-facing API yet).
+- **APIs:** none (internal).
+- **Architecture fit:** DB is the single source of truth; all later phases build on it.
+- **Testing:** `alembic upgrade head` on a clean Postgres; `alembic downgrade base` rollback; schema assertions with pytest.
+
+### Phase 3 — Authentication + RBAC
+
+- **Goal:** JWT access tokens, password hashing, role seed, `/auth` endpoints, RBAC dependency factories.
+- **Files:** `core/config.py`, `core/security.py`, `core/permissions.py`, `api/v1/auth.py`, `api/v1/dependencies.py`, `tests/test_auth.py`.
+- **DB changes:** `refresh_tokens` table; user `last_login_at` column.
+- **APIs:** `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`, `GET /auth/me`.
+- **Architecture fit:** every future route uses the same dependency chain.
+- **Testing:** pytest fixture DB; wrong-password/expired-token/RBAC-denied cases.
+
+### Phase 4 — Users + Departments + Categories
+
+- **Goal:** admin CRUD for users, departments, complaint categories; staff management endpoints.
+- **Files:** `api/v1/users.py`, `api/v1/departments.py`, `api/v1/categories.py`, `services/` (thin CRUD), `schemas/`.
+- **DB changes:** seed departments (Classroom Maintenance, PBL Management, IT & Portal, …), categories (13 areas), demo users by role.
+- **APIs:** `GET/POST/PATCH /users`, `GET/POST/PATCH /departments`, `GET/POST/PATCH /categories` (admin-only mutators).
+- **Architecture fit:** foundation for routing (`default_department_id`) and assignment (staff workload).
+- **Testing:** endpoint CRUD + RBAC access-matrix tests.
+
+### Phase 5 — Complaint Management
+
+- **Goal:** complaint create/list/detail/update/status-transition/comment; ticket numbers; status history; reporter visibility rules.
+- **Files:** `api/v1/complaints.py`, `services/complaint_service.py`, `models/complaint.py`, schemas for filters/pagination.
+- **DB changes:** complaints, complaint_status_history, complaint_comments, assignments (history), indexes on (status, priority, category_id, department_id, created_at).
+- **APIs:** `POST /complaints`, `GET /complaints`, `GET /complaints/{id}`, `PATCH /complaints/{id}` (status), `POST /complaints/{id}/comments`, `POST /complaints/{id}/assign`.
+- **Architecture fit:** the core aggregate; Smart Engine plugs in during Phases 7–10.
+- **Testing:** full workflow test (student creates → staff sees → resolves); isolation test (student cannot see another student's complaint).
+
+### Phase 6 — Attachments + Storage Abstraction
+
+- **Goal:** `StorageService` ABC + `LocalStorage` + `S3Storage` + factory; attachment upload/download metadata rows.
+- **Files:** `providers/storage/*`, `api/v1/attachments.py`, `models/attachment.py`, `tests/test_storage.py`.
+- **DB changes:** `complaint_attachments` table.
+- **APIs:** `POST /complaints/{id}/attachments`, `GET /attachments/{id}/download`.
+- **Architecture fit:** provider-independence for files; switch to S3/MinIO later is env-only. DB stores only metadata.
+- **Testing:** upload 1 MB fixture → sha256 verify; mock S3 via MinIO container for `s3` provider tests; oversized/invalid files rejected.
+
+### Phase 7 — Smart Classification
+
+- **Goal:** `Classifier` ABC + `RuleBasedClassifier` (normalize → keyword → entity → location); keyword dictionaries as data files.
+- **Files:** `smart/base.py`, `smart/rule_based_classifier.py`, `smart/data/*.yaml`, `utils/text.py`, `tests/test_classifier.py`.
+- **DB changes:** store `issue`, `location`, `confidence`, `matched_keywords` on complaints.
+- **APIs:** internal use in `POST /complaints`; optionally `POST /smart/classify` (admin/developer preview).
+- **Architecture fit:** first Smart Engine capability; isolated so ML/LLM can replace later.
+- **Testing:** 20+ case corpus incl. `"projector in D204"` → Classroom Malfunction/Projector/D204; alias handling; unknown-input grace.
+
+### Phase 8 — Priority Engine
+
+- **Goal:** explainable weighted priority scoring; config weights; map to LOW/MEDIUM/HIGH/CRITICAL; store explanation.
+- **Files:** `smart/priority_engine.py`, config `SMART_PRIORITY_WEIGHTS`, `tests/test_priority.py`.
+- **DB changes:** `priority`, `priority_score`, `priority_elements` (jsonb) on complaints.
+- **APIs:** internal; dashboard shows score + factor breakdown.
+- **Architecture fit:** feeds SLA due-at (`sla_due_at`) and worker watchdog thresholds.
+- **Testing:** tier-boundary cases; weight configurability; explanation correctness.
+
+### Phase 9 — Routing + Staff Assignment
+
+- **Goal:** deterministic `(category, issue) → department`; assignment to lowest-workload matching staff.
+- **Files:** `smart/routing_engine.py`, `smart/assignment_engine.py`, `services/assignment_service.py`, `tests/test_routing.py`, `tests/test_assignment.py`.
+- **DB changes:** `assignments` history rows; `assignment_type`; skill tags on staff.
+- **APIs:** `POST /complaints/{id}/assign` (auto/manual/reassign); `GET /staff/workload` (head/admin).
+- **Architecture fit:** closes the human-loop of the smart flow: classify → prioritize → route → assign.
+- **Testing:** workload-balancing property tests (new staff picked when current has 3+ open); PBL complaint → PBL Management.
+
+### Phase 10 — Duplicate Detection
+
+- **Goal:** token-Jaccard duplicate detection, master-incident grouping, `is_duplicate` flag; manual merge endpoint.
+- **Files:** `smart/duplicate_detector.py`, `models/duplicate_group.py`, `tests/test_duplicates.py`.
+- **DB changes:** `duplicate_groups` with `similarity_score`, `matched_by`; index on (category_id, location).
+- **APIs:** `POST /complaints/{id}/merge` (admin/staff) prescriptive; automatic flag on create.
+- **Architecture fit:** evidence of the "30 students, one projector in D204" scenario; future TF-IDF/embedding swap behind same interface.
+- **Testing:** corpus of 30 near-identical "projector D204" complaints groups under one master; distinct complaints stay separate.
+
+### Phase 11 — SLA + Escalation
+
+- **Goal:** `sla_rules` CRUD, deadline computation, breach + warning logic, escalation chain.
+- **Files:** `api/v1/slas.py`, `services/sla_service.py`, `tests/test_sla.py`.
+- **DB changes:** `sla_rules` table seed (CRITICAL 4h, HIGH 12h, MEDIUM 24h, LOW 72h); `complaints.sla_due_at`, `escalated_count`.
+- **APIs:** `GET/POST/PATCH /sla-rules` (admin).
+- **Architecture fit:** deadline data is written by API; detection runs in the worker watchdog.
+- **Testing:** due-date math; unit tests for warning/breach transitions with frozen time.
+
+### Phase 12 — Redis + Background Worker
+
+- **Goal:** `QueueService` ABC + `RedisQueueService` + factory; worker process consuming events; 60 s SLA watchdog loop; idempotent handlers.
+- **Files:** `providers/queue/*`, `worker/worker.py`, `worker/handlers.py`, `providers/events.py`, `tests/test_worker.py`.
+- **DB changes:** none (event-driven; DB is already the source of truth).
+- **APIs:** none (internal); `GET /api/v1/admin/system/queue-depth` for observability.
+- **Architecture fit:** the async processing backbone required by the Cloud requirements — the worker is a real separate process in Docker.
+- **Testing:** publish→consume round trip; duplicate event handling is idempotent; watchdog escalates a crafted overdue complaint.
+
+### Phase 13 — Notifications
+
+- **Goal:** in-app + email notifications on events; unread badge; `EmailService` (console/smtp).
+- **Files:** `api/v1/notifications.py`, `services/notification_service.py`, `providers/email/*`, `tests/test_notifications.py`.
+- **DB changes:** `notifications` table + read flag.
+- **APIs:** `GET /notifications`, `PATCH /notifications/{id}/read`, `POST /notifications/test-email` (admin).
+- **Architecture fit:** events → worker → notification; content decoupled from channels.
+- **Testing:** event-driven notification creation; email to console captured in test logs.
+
+### Phase 14 — Dashboards
+
+- **Goal:** role-based React pages: student submit/track, staff work queue + SLA-risk, admin overview, head/PBL views.
+- **Files:** `frontend/` pages, `components/`, `api/client.ts`, role guards, route table.
+- **DB changes:** none.
+- **APIs:** consume existing endpoints + `GET /complaints/mine`, `GET /complaints/assigned`, `GET /complaints/sla-risk`.
+- **Architecture fit:** UI reflects the RBAC data model; where the user experience is proven.
+- **Testing:** react-testing-library for key flows; manual E2E with seeded data.
+
+### Phase 15 — Analytics + Audit Logs
+
+- **Goal:** admin analytics endpoints + audit-log capture and viewer.
+- **Files:** `api/v1/analytics.py`, `api/v1/audit_logs.py`, `services/analytics_service.py`, `services/audit_service.py`, `tests/test_analytics.py`.
+- **DB changes:** nothing new (aggregations over complaints); optional `daily_complaint_stats` snapshot table if queries are slow.
+- **APIs:** `GET /analytics/summary`, `/by-department`, `/by-category`, `/trends`, `/sla-compliance`, `/staff-workload`, `/recurring-locations`; `GET /audit-logs`.
+- **Architecture fit:** data-driven decisions for college management (e.g., "D204 → 47 complaints").
+- **Testing:** seeded dataset → expected aggregates; audit rows created on mutations.
+
+### Phase 16 — Docker + Docker Compose
+
+- **Goal:** production-quality local dev stack: api, worker, db, redis, frontend; volumes; healthchecks; `.env.example`.
+- **Files:** `docker-compose.yml`, backend/frontend Dockerfiles, `.dockerignore`, init scripts.
+- **DB changes:** none.
+- **APIs:** none.
+- **Architecture fit:** the exact artifact shipped to the cloud VM (Semester 1) is the same one developers run locally.
+- **Testing:** fresh clone → `docker compose up` → seeded admin login works; `docker compose down` keeps data via volumes.
+
+### Phase 17 — First Cloud Deployment
+
+- **Goal:** deploy the full stack to Oracle Cloud Always Free VM with Caddy HTTPS (see `CLOUD_DEPLOYMENT.md`); Render as documented alternative.
+- **Files:** `deploy/oracle/` (cloud-init, compose.prod, Caddyfile), `CLOUD_DEPLOYMENT.md`.
+- **DB changes:** none (migrations run against the cloud DB).
+- **APIs:** all live; health endpoints public.
+- **Architecture fit:** proof that provider-agnostic config (`STORAGE_PROVIDER=s3`, `QUEUE_PROVIDER=redis`, env creds) runs unmodified on real cloud infra.
+- **Testing:** end-to-end smoke suite against the live domain; HTTPS valid; data export verified.
+
+### Phase 18 — Cloud Monitoring + Health Checks
+
+- **Goal:** structured logging, `/health/live` + `/health/ready`, uptime monitor, metrics endpoint.
+- **Files:** `core/logging.py`, `api/v1/health.py`, deployment env `LOG_*`, optional Prometheus export.
+- **DB changes:** none.
+- **APIs:** `GET /health/ready` checks DB/Redis/storage.
+- **Architecture fit:** operational visibility required by the cloud module.
+- **Testing:** warm/cold readiness; logs contain request-id + user-id; metrics respond.
+
+### Phase 19 — Testing + Security Hardening
+
+- **Goal:** full pytest suite, coverage report, security pass (headers, rate limiting where sensible, JWT refresh, basic input fuzzing).
+- **Files:** `tests/*`, `core/security.py` hardening, GitHub Actions for lint+test.
+- **DB changes:** none.
+- **APIs:** refresh-token logout/revocation flow finalized.
+- **Architecture fit:** the gate before Semester 1 handover.
+- **Testing:** `pytest` green with coverage ≥ ~80% on core modules; dependency audit; basic OWASP check.
+
+## Semester 2 Outline (Phases 20–27)
+
+1. **P20 Cloud storage optimization** — presigned PUT/GET, bucket lifecycle, S3 + OCI + B2 comparisons.
+2. **P21 Cloud queue integration** — `SQSQueueService` behind `QueueService`; dead-letter + retry; env switch.
+3. **P22 Load balancing** — multi-replica API behind a load balancer; stateless design validated.
+4. **P23 Kubernetes** — Deployments (api/worker), Services, ConfigMaps, Secrets, Ingress with TLS, DB choice.
+5. **P24 Autoscaling** — HPA (api CPU/RPS, worker queue-depth), resource requests/limits.
+6. **P25 CI/CD** — GitHub Actions: lint, test, image build/push, deploy to K8s; environment promotion.
+7. **P26 Performance testing** — Locust/k6 scenarios; bottleneck fixes; Redis caching for hotspot reads.
+8. **P27 HA/Disaster recovery** — managed multi-AZ DB, backup/RPO-RTO, restore drills, chaos checks.
+
+## Definition of Done (every phase)
+
+- Acceptance tests from the phase pass (`pytest`, lints, TypeScript type-check where applicable).
+- Migrations are forward+backward clean.
+- Docs updated (`README`, `API_DOCUMENTATION` per added endpoint, `CLOUD_DEPLOYMENT` at 17+).
+- `docker compose up` still green; no regression in earlier phases.
+- No unrelated files touched; no new dependencies without justification.
+## Phase Progress Log
+
+| Phase | Status | Date | Notes |
+| ----- | ------ | ---- | ----- |
+| 1 | Complete | 2026-08-23 | Repository + docs committed; FastAPI + worker skeleton; React (Vite+TS) skeleton; Dockerfiles + compose skeleton (api/worker/db/redis/frontend); health endpoint; 6 pytest tests green; tsc + vite build green. Docker engine unavailable on dev machine � compose validated via docker compose config (execute docker compose up --build where the engine runs). |
