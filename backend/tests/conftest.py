@@ -86,8 +86,8 @@ def db_session(db_engine) -> Session:
 
     The session joins an *outer* transaction with
     ``join_transaction_mode="create_savepoint"``, so code under test may call
-    ``session.commit()`` freely while the whole thing is still undone by
-    rolling back the outer transaction at teardown —
+    ``session.commit()`` freely (the Phase 3 API endpoints do) while the whole
+    thing is still undone by rolling back the outer transaction at teardown —
     no committed rows ever leak between tests.
     """
     connection = db_engine.connect()
@@ -115,3 +115,61 @@ def seeded_db(db_session: Session) -> Session:
     run_seed(db_session)
     db_session.commit()
     return db_session
+
+
+@pytest.fixture()
+def client(seeded_db: Session):
+    """FastAPI TestClient wired to the seeded test database."""
+    from fastapi.testclient import TestClient
+
+    from app.db.session import get_db
+    from app.main import app
+
+    def _override_get_db():
+        yield seeded_db
+
+    app.dependency_overrides[get_db] = _override_get_db
+    try:
+        with TestClient(app) as test_client:
+            yield test_client
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+
+
+@pytest.fixture()
+def rbac_client(seeded_db: Session):
+    """TestClient over a throwaway app with role-guarded probe routes.
+
+    Lets us exercise ``require_roles`` / ``require_authenticated_user`` through
+    real HTTP semantics (401 vs 403) without polluting shipped routers.
+    """
+    from fastapi import Depends, FastAPI
+    from fastapi.testclient import TestClient
+
+    from app.api.v1.dependencies import require_authenticated_user, require_roles
+    from app.core import permissions
+    from app.db.session import get_db
+
+    probe_app = FastAPI()
+
+    @probe_app.get("/any-authenticated")
+    def any_authenticated(current_user=Depends(require_authenticated_user)):
+        return {"role": current_user.role.code}
+
+    @probe_app.get("/staff-or-head")
+    def staff_or_head(current_user=Depends(require_roles(permissions.STAFF, permissions.DEPARTMENT_HEAD))):
+        return {"role": current_user.role.code}
+
+    @probe_app.get("/admin-only")
+    def admin_only(current_user=Depends(require_roles(permissions.ADMIN))):
+        return {"role": current_user.role.code}
+
+    def _override_get_db():
+        yield seeded_db
+
+    probe_app.dependency_overrides[get_db] = _override_get_db
+    try:
+        with TestClient(probe_app) as test_client:
+            yield test_client
+    finally:
+        probe_app.dependency_overrides.pop(get_db, None)

@@ -7,7 +7,12 @@ queue provider is a configuration change, never a code change.
 
 from functools import lru_cache
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Sentinel used as the development default secret. Any environment that claims
+# APP_ENV=production must override JWT_SECRET_KEY or refuse to boot.
+INSECURE_DEV_JWT_SECRET = "dev-only-insecure-secret-do-not-use-in-production"
 
 
 class Settings(BaseSettings):
@@ -40,6 +45,22 @@ class Settings(BaseSettings):
 
     # --- Security / CORS ---
     cors_origins: str = "http://localhost:5173"
+
+    # --- Authentication / JWT (Phase 3) ---
+    jwt_secret_key: str = INSECURE_DEV_JWT_SECRET
+    jwt_algorithm: str = "HS256"
+    access_token_expire_minutes: int = 30
+    refresh_token_expire_days: int = 7
+
+    @model_validator(mode="after")
+    def _refuse_insecure_jwt_secret_in_production(self) -> "Settings":
+        """Production must inject a real JWT secret via the environment."""
+        if self.app_env == "production" and self.jwt_secret_key == INSECURE_DEV_JWT_SECRET:
+            raise ValueError(
+                "JWT_SECRET_KEY must be provided via environment variables when "
+                "APP_ENV=production (the development default is not allowed)."
+            )
+        return self
 
     @property
     def cors_origins_list(self) -> list[str]:

@@ -4,7 +4,7 @@
 
 A final-year B.Tech Cloud Computing project. A React + FastAPI + PostgreSQL platform where students, faculty, staff, PBL coordinators, department heads, and admins report, auto-classify, route, assign, track, resolve, and analyze college complaints — powered by an explainable **Smart Engine** and built on a **cloud-provider-independent** architecture.
 
-> **Status:** Phase 1 (architecture + repository setup) and Phase 2 (database + Alembic) **complete** as of 2026-08-23.
+> **Status:** Phases 1–3 complete (architecture/setup, database + Alembic, authentication + RBAC) as of 2026-08-27.
 > Phases are implemented one at a time — see `DEVELOPMENT_PLAN.md` → "Phase Progress Log".
 
 ## Highlights
@@ -62,10 +62,10 @@ smartcampus/
 ```
 
 Planned-but-not-yet-created (phase-gated):
-`API_DOCUMENTATION.md` (Phase 3+), `docker-compose.prod.yml` + `deploy/` (Phases 16-17),
+`docker-compose.prod.yml` + `deploy/` (Phases 16-17),
 `CLOUD_DEPLOYMENT.md` (Phase 17).
 
-## Current Status — Phase 2 complete
+## Current Status — Phase 3 complete
 
 Phase 1 (2026-08-23):
 
@@ -84,6 +84,14 @@ Phase 2 (2026-08-23):
 - Idempotent **seed framework** (`python -m app.db.seed`): 6 roles, 13 departments, 13 categories, 4 SLA rules.
 - Database tests added (`tests/test_db_migrations.py`, `tests/test_db_models.py`, `tests/test_db_seed.py`): schema after migration, migration round-trip, relationships, FK/uniqueness/CHECK enforcement, trigger, seed idempotency — they auto-skip when no PostgreSQL is reachable.
 
+Phase 3 (2026-08-27):
+
+- **Authentication + RBAC** on the Phase 2 schema — no migration required (the `refresh_tokens` table and `users.last_login_at` already exist).
+- `POST /auth/register` (self-service STUDENT/FACULTY only; duplicate → 409; privileged roles refused), `POST /auth/login` (generic 401 — no account enumeration; 403 for deactivated accounts), `POST /auth/refresh` (rotating opaque tokens stored as SHA-256 digests), `POST /auth/logout` (presented-token or all-sessions revocation, ownership-scoped), `GET /auth/me`.
+- JWT access tokens (HS256, `sub`/`type`/`iat`/`exp`/`jti`), secret + lifetimes from environment; bcrypt (cost 12) password hashing; deactivated users are rejected at login **and** on every authenticated request.
+- Reusable dependency factories: `get_current_user`, `get_optional_current_user`, `require_roles(...)`, `require_admin` — every future route composes these.
+- `API_DOCUMENTATION.md` created (endpoint reference + RBAC matrix); frontend auth foundation added (login/registration forms, session state, fetch client with transparent token refresh).
+
 ## Quick Start (Local Development)
 
 Prerequisites: Docker Desktop. Copying `.env` is optional (safe defaults are baked into `docker-compose.yml`); it becomes required once real credentials matter (Phases 3+).
@@ -98,6 +106,9 @@ docker compose up --build     # api runs `alembic upgrade head` before serving
 - PostgreSQL exposed on `localhost:${POSTGRES_PORT:-5432}` for host tooling (pytest, Alembic CLI).
 - Seed reference data (roles/departments/categories/SLA rules):
   `docker compose exec api python -m app.db.seed`
+- Optional demo users, one per role (LOCAL DEVELOPMENT ONLY — never in
+  production): `SEED_DEMO_USERS=true docker compose exec api python -m app.db.seed`
+  (password from `SEED_DEMO_PASSWORD`, e.g. `student@smartcampus.edu` / `Demo#12345`).
 
 ### Database commands (from `backend/`, URL via `DATABASE_URL`)
 
@@ -117,7 +128,7 @@ See `DATABASE_SCHEMA.md` → "Implementation Status (Phase 2)" for the exact tab
 | `ARCHITECTURE.md`        | Full architecture, abstractions, smart engine, cloud topology |
 | `DEVELOPMENT_PLAN.md`    | Phase-by-phase plan (1–27), deliverables, acceptance criteria  |
 | `DATABASE_SCHEMA.md`     | Tables, relationships, enums, indexes, migrations               |
-| `API_DOCUMENTATION.md`   | Endpoint reference, RBAC matrix (created from Phase 3)          |
+| `API_DOCUMENTATION.md`   | Endpoint reference, RBAC matrix (auth + health; extended per phase) |
 | `CLOUD_DEPLOYMENT.md`    | Provider guides: Oracle Cloud, Render, AWS (created Phase 17)   |
 
 ## Semester Split

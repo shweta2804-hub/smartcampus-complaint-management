@@ -101,3 +101,54 @@ def alembic_downgrade(url: str, revision: str = "base") -> None:
     cfg = Config(str(ALEMBIC_INI))
     cfg.set_main_option("sqlalchemy.url", url)
     command.downgrade(cfg, revision)
+
+
+# --- Phase 3 helpers ---------------------------------------------------------
+
+
+def make_user(
+    session,
+    *,
+    email: str,
+    password: str = "Passw0rd!",
+    role_code: str = "STUDENT",
+    department_code: str | None = None,
+    is_active: bool = True,
+):
+    """Create a user directly via the ORM (fast path for RBAC/status tests)."""
+    from sqlalchemy import select
+
+    from app.core.security import hash_password
+    from app.models.identity import Role, User
+    from app.models.organization import Department
+
+    role = session.scalar(select(Role).where(Role.code == role_code))
+    department = (
+        session.scalar(select(Department).where(Department.code == department_code))
+        if department_code
+        else None
+    )
+    user = User(
+        email=email.lower(),
+        full_name=f"Test User ({role_code})",
+        password_hash=hash_password(password),
+        role_id=role.id,
+        department_id=department.id if department is not None else None,
+        is_active=is_active,
+    )
+    session.add(user)
+    session.commit()
+    return user
+
+
+def auth_header(access_token: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {access_token}"}
+
+
+def register_and_login(client, *, email: str, password: str = "Sup3rSecret", **extra) -> dict:
+    """Register (idempotent-ish: ignore 409) then log in; returns token payload."""
+    payload = {"full_name": f"User {email}", "email": email, "password": password, **extra}
+    client.post("/api/v1/auth/register", json=payload)
+    response = client.post("/api/v1/auth/login", json={"email": email, "password": password})
+    assert response.status_code == 200, response.text
+    return response.json()
