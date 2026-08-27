@@ -11,6 +11,20 @@
 - **Files never live in the DB** — only metadata (`complaint_attachments`).
 - All schema changes are Alembic migrations created in Phase 2 and extended per phase.
 
+## Implementation Status (Phase 2)
+
+Implemented as SQLAlchemy 2.0 ORM models (`backend/app/models/`, one file per aggregate) plus a single initial Alembic revision `469efd093aa6` ("initial_schema"). All 14 tables above exist exactly as specified, with these concrete decisions:
+
+- **Deterministic naming** (`app/db/base.py`): `pk_<table>`, `fk_<table>_<column>_<reftable>`, `uq_<table>_<column>`, explicit names for composite/partial indexes, `ck_<table>_<rule>` for checks - so future Alembic autogenerate diffs stay clean.
+- **UUID PKs**: server default `gen_random_uuid()` (PostgreSQL >= 13 core function, no extension) plus a Python-side `uuid.uuid4()` default.
+- **Timestamps**: `TIMESTAMPTZ` via `DateTime(timezone=True)`; `created_at` on every table, `updated_at` on mutable tables (`users`, `departments`, `complaint_categories`, `complaints`, `sla_rules`) with ORM-level `onupdate=now()`.
+- **Ticket numbers**: sequence `ticket_number_seq` + BEFORE INSERT trigger `trg_complaints_ticket_number` stamps `SC-<YYYY>-<6-digit-seq>` when omitted.
+- **FK delete behaviour**: acting-user references are `RESTRICT` (reported_by, author, uploader, assignee of an assignment); optional links are `SET NULL` (assigned_to, master_incident_id, head_user_id, audit_logs.user_id, changed_by); owned child rows cascade (attachments, assignments, comments, status history, notifications, duplicate groups).
+- **CHECKs**: all documented rules below, additionally `users.email = lower(email)`, `priority_score BETWEEN 0 AND 100`, assignment type/status value domains, notification channel domain, duplicate similarity bounds and `master <> member`, SLA escalate window positivity.
+- **Partial index**: `ix_users_active_by_department ON users (department_id) WHERE is_active` implements the "active staff per department" lookup; role filtering stays in the query because PG partial-index predicates cannot reference other tables.
+- **Circular FK**: `users.department_id -> departments.id` and `departments.head_user_id -> users.id` are created in two steps inside the migration (PostgreSQL cannot create forward references).
+- **Seed framework**: `app/db/seed.py` idempotently upserts 6 roles, 13 departments, 13 categories and 4 priority-only SLA rules (keyed on unique codes / category+priority). Demo users and the complaint corpus arrive in Phase 3+ (needs password hashing).
+
 ## Conventions
 
 - Statuses/priorities are PostgreSQL `ENUM` types (defined in the first migration).
@@ -291,9 +305,13 @@ audit_logs ───> users (actor, nullable)
 
 ## Migrations & Seed Data
 
-- **Alembic:** one initial migration in Phase 2 (enums + all tables + indexes); every later phase adds its own revision. `alembic upgrade head` and `alembic downgrade base` must both pass.
-- **Seed data** (`app/db/seed.py`): 6 roles, all service departments, 13 categories, the SLA matrix, one demo user per role (hashed passwords, generated randomly per environment), and a small complaint corpus for Smart Engine acceptance tests.
-- Seed is idempotent — upserts keyed on unique codes/emails.
+- **Alembic:** one initial migration in Phase 2 (revision `469efd093aa6` "initial_schema": enums + all tables + indexes + ticket-number trigger); every later phase adds its own revision. `alembic upgrade head` and `alembic downgrade base` both pass (verified against PostgreSQL 16 in Docker).
+- **Commands** (run from `backend/`; the URL comes from `DATABASE_URL`, never hardcoded):
+  - `python -m alembic upgrade head` - apply all migrations
+  - `python -m alembic downgrade base` - roll back everything
+  - `python -m alembic revision --autogenerate -m "<message>"` - new revision (later phases)
+- **Seed data** (`app/db/seed.py`, Phase 2 framework): idempotently upserts 6 roles, 13 service departments, 13 complaint categories and the 4 priority-only SLA rules (keyed on unique codes / category+priority). One demo user per role (hashed passwords) and the Smart Engine complaint corpus are added in Phase 3+.
+- **Run seed:** `python -m app.db.seed` (against a migrated database).
 
 ## Future-proofing notes
 

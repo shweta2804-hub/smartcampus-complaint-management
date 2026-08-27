@@ -265,4 +265,5 @@ After every phase:
 
 | Phase | Status | Date | Notes |
 | ----- | ------ | ---- | ----- |
-| 1 | Complete | 2026-08-23 | Repository + docs committed; FastAPI + worker skeleton; React (Vite+TS) skeleton; Dockerfiles + compose skeleton (api/worker/db/redis/frontend); health endpoint; 6 pytest tests green; tsc + vite build green. Docker engine unavailable on dev machine — compose validated via docker compose config (execute docker compose up --build where the engine runs). |
+| 1 | Complete | 2026-08-23 | Repository + docs committed; FastAPI + worker skeleton; React (Vite+TS) skeleton; Dockerfiles + compose skeleton (api/worker/db/redis/frontend); health endpoint; 6 pytest tests green; tsc + vite build green. Docker engine unavailable on dev machine ï¿½ compose validated via docker compose config (execute docker compose up --build where the engine runs). |
+| 2 | Complete | 2026-08-23 | Full schema as SQLAlchemy 2 models (app/db/, app/models/, one file per aggregate); Alembic initial revision 469efd093aa6 (3 PG enums, 14 tables, FKs, CHECKs, indexes, ticket-number trigger); API container runs alembic upgrade head at startup; db port published for host tooling; idempotent seed framework; 35 pytest tests green (incl. migration round-trip + constraint enforcement against the Docker PostgreSQL). |

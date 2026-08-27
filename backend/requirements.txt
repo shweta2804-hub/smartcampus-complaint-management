@@ -1,9 +1,15 @@
-# SmartCampus backend — Phase 1 runtime + test dependencies.
+# SmartCampus backend — runtime + test dependencies.
 # Compatible-release ranges; lockfile pinning lands with CI in Phase 25.
 fastapi>=0.115,<1.0
 uvicorn[standard]>=0.30,<1.0
 pydantic>=2.7,<3.0
 pydantic-settings>=2.3,<3.0
+
+# Database (Phase 2) — standard PostgreSQL via SQLAlchemy 2 + Alembic.
+# Driver: psycopg v3 (the `+psycopg` dialect, as in the documented DATABASE_URL).
+sqlalchemy>=2.0,<3.0
+alembic>=1.13,<2.0
+psycopg[binary]>=3.2,<4.0
 
 # Tests
 pytest>=8.0,<9.0

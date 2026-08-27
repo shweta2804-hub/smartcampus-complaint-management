@@ -2,13 +2,14 @@ name: smartcampus
 
 # SmartCampus local development / Semester-1 deployment stack.
 #
-# Phase 1 = skeleton. The API and worker are separate processes; the database
-# and Redis are standard container images that application code does NOT touch
-# yet (no ORM/driver until Phase 2, no queue consumption until Phase 12).
+# Phase 2 = database layer. The API runs `alembic upgrade head` on startup so a
+# clean clone is migrated automatically (idempotent on re-runs). The Postgres
+# port is published to the host for local tooling (pytest, Alembic CLI).
 #
 # Host URLs (docker compose up --build):
 #   frontend -> http://localhost:5173
 #   api      -> http://localhost:8000  (OpenAPI docs at /docs)
+#   db       -> localhost:${POSTGRES_PORT:-5432}
 #
 # Provider independence: every knob comes from environment variables. The
 # project `.env` is read automatically for interpolation; defaults below mean
@@ -23,6 +24,10 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-smartcampus}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-smartcampus}
       POSTGRES_DB: ${POSTGRES_DB:-smartcampus}
+    ports:
+      # Host access for local dev (pytest, Alembic CLI). Override with
+      # POSTGRES_PORT=5433 if your machine already listens on 5432.
+      - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - db_data:/var/lib/postgresql/data
     healthcheck:
@@ -46,12 +51,12 @@ services:
       retries: 10
     restart: unless-stopped
 
-  # FastAPI backend (API process).
+  # FastAPI backend (API process). Runs schema migrations before serving.
   api:
     build:
       context: ./backend
     container_name: smartcampus-api
-    command: uvicorn app.main:app --host 0.0.0.0 --port 8000
+    command: ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
     environment:
       APP_ENV: ${APP_ENV:-development}
       API_V1_PREFIX: ${API_V1_PREFIX:-/api/v1}

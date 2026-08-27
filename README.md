@@ -4,7 +4,7 @@
 
 A final-year B.Tech Cloud Computing project. A React + FastAPI + PostgreSQL platform where students, faculty, staff, PBL coordinators, department heads, and admins report, auto-classify, route, assign, track, resolve, and analyze college complaints — powered by an explainable **Smart Engine** and built on a **cloud-provider-independent** architecture.
 
-> **Status:** Phase 1 (architecture + repository setup) **complete** as of 2026-08-23.
+> **Status:** Phase 1 (architecture + repository setup) and Phase 2 (database + Alembic) **complete** as of 2026-08-23.
 > Phases are implemented one at a time — see `DEVELOPMENT_PLAN.md` → "Phase Progress Log".
 
 ## Highlights
@@ -46,45 +46,69 @@ smartcampus/
 ├── README.md · ARCHITECTURE.md · DEVELOPMENT_PLAN.md · DATABASE_SCHEMA.md
 ├── .gitignore · .env.example · docker-compose.yml
 ├── backend/                        # FastAPI modular monolith + worker
-│   ├── Dockerfile · requirements.txt · pytest.ini
+│   ├── Dockerfile · requirements.txt · pytest.ini · alembic.ini
+│   ├── alembic/                    # migrations (env.py + versions/, Phase 2)
 │   └── app/
 │       ├── main.py                 # app factory, CORS, single /api/v1 router
 │       ├── core/config.py          # env-driven settings (pydantic-settings)
+│       ├── db/                     # base (naming convention) · session · seed
+│       ├── models/                 # SQLAlchemy 2 ORM, one file per aggregate
 │       ├── api/v1/                 # routers (health/live now; more per phase)
 │       ├── worker/worker.py        # worker process skeleton (heartbeat)
-│       └── tests/                  # pytest suite (health + config)
+│       └── tests/                  # pytest suite (health, config, database)
 └── frontend/                       # React + Vite + TypeScript
     ├── Dockerfile · nginx/default.conf · package.json · tsconfig.json · vite.config.ts
     └── src/                        # App.tsx, main.tsx, index.css (Phase 1 placeholder)
 ```
 
-Planned-but-not-yet-created (phase-gated): `backend/alembic/` (Phase 2),
+Planned-but-not-yet-created (phase-gated):
 `API_DOCUMENTATION.md` (Phase 3+), `docker-compose.prod.yml` + `deploy/` (Phases 16-17),
 `CLOUD_DEPLOYMENT.md` (Phase 17).
 
-## Current Status — Phase 1 complete
+## Current Status — Phase 2 complete
 
-Delivered (2026-08-23):
+Phase 1 (2026-08-23):
 
 - FastAPI backend skeleton + **separate worker process skeleton** (two-process container layout).
 - `GET /api/v1/health/live` → `200 {"status":"ok","service":"smartcampus-api","version":"0.1.0","environment":"development"}`.
 - Environment-driven `Settings` (`backend/app/core/config.py`) — provider choices via environment variables, no cloud SDKs, nothing hardcoded.
 - React (Vite + TypeScript) frontend skeleton that renders the project title and polls the API health endpoint.
-- Dockerfiles (backend, frontend) and a `docker-compose.yml` skeleton: `api`, `worker`, `db` (postgres:16), `redis` (redis:7), `frontend` (nginx). No application code touches `db`/`redis` yet by design (Phases 2 and 12).
-- Verified: 6 pytest tests pass (Python 3.14, venv), `tsc && vite build` passes, live uvicorn HTTP smoke test passed. `docker compose` execution was not possible on this machine because the Docker engine daemon was not running; the compose file itself was validated with `docker compose config`.
+- Dockerfiles (backend, frontend) and a `docker-compose.yml` skeleton: `api`, `worker`, `db` (postgres:16), `redis` (redis:7), `frontend` (nginx).
+
+Phase 2 (2026-08-23):
+
+- Full documented schema implemented as **SQLAlchemy 2 ORM models** (`app/models/`, one file per aggregate): 14 tables — roles, users, departments, complaint_categories, complaints, complaint_attachments, assignment_history, complaint_comments, complaint_status_history, sla_rules, notifications, duplicate_groups, audit_logs, refresh_tokens.
+- **UUID PKs** (`gen_random_uuid()` server default), **TIMESTAMPTZ** timestamps, native PG ENUM types (`smartstatus`, `smartpriority`, `smartseverity`), FKs with explicit delete behaviour, CHECK constraints, and hot-path indexes (incl. a partial index on active users per department).
+- **Alembic** wired to app settings: initial revision `469efd093aa6` creates enums + all tables + indexes + the `SC-YYYY-<seq>` ticket-number trigger; `upgrade head` / `downgrade base` verified against the Docker PostgreSQL.
+- The **API container runs `alembic upgrade head` on startup**, so a clean clone is migrated automatically.
+- Idempotent **seed framework** (`python -m app.db.seed`): 6 roles, 13 departments, 13 categories, 4 SLA rules.
+- Database tests added (`tests/test_db_migrations.py`, `tests/test_db_models.py`, `tests/test_db_seed.py`): schema after migration, migration round-trip, relationships, FK/uniqueness/CHECK enforcement, trigger, seed idempotency — they auto-skip when no PostgreSQL is reachable.
 
 ## Quick Start (Local Development)
 
-Prerequisites: Docker Desktop. Copying `.env` is optional in Phase 1 (safe defaults are baked into `docker-compose.yml`); it becomes required once real credentials matter (Phases 3+).
+Prerequisites: Docker Desktop. Copying `.env` is optional (safe defaults are baked into `docker-compose.yml`); it becomes required once real credentials matter (Phases 3+).
 
 ```bash
-cp .env.example .env          # edit secrets as needed (optional in Phase 1)
-docker compose up --build
+cp .env.example .env          # edit secrets as needed (optional)
+docker compose up --build     # api runs `alembic upgrade head` before serving
 ```
 
 - Frontend: http://localhost:5173
 - Backend API: http://localhost:8000/api/v1 (docs at http://localhost:8000/docs)
-- Seed data creates default admin / roles / departments / categories / SLA rules.
+- PostgreSQL exposed on `localhost:${POSTGRES_PORT:-5432}` for host tooling (pytest, Alembic CLI).
+- Seed reference data (roles/departments/categories/SLA rules):
+  `docker compose exec api python -m app.db.seed`
+
+### Database commands (from `backend/`, URL via `DATABASE_URL`)
+
+```bash
+python -m alembic upgrade head                          # apply migrations
+python -m alembic downgrade base                        # roll back everything
+python -m alembic revision --autogenerate -m "..."      # new revision (later phases)
+pytest                                                  # full suite (DB tests need Postgres)
+```
+
+See `DATABASE_SCHEMA.md` → "Implementation Status (Phase 2)" for the exact tables, constraints, indexes and naming conventions.
 
 ## Documentation Index
 
