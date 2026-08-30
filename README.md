@@ -4,7 +4,7 @@
 
 A final-year B.Tech Cloud Computing project. A React + FastAPI + PostgreSQL platform where students, faculty, staff, PBL coordinators, department heads, and admins report, auto-classify, route, assign, track, resolve, and analyze college complaints — powered by an explainable **Smart Engine** and built on a **cloud-provider-independent** architecture.
 
-> **Status:** Phases 1–7 complete (architecture/setup, database, authentication, management layer, complaint management, storage + attachments, Smart Classification) as of 2026-08-30.
+> **Status:** Phases 1–8 complete (architecture/setup, database, authentication, management layer, complaint management, storage + attachments, Smart Classification, Priority Engine) as of 2026-08-30.
 > Phases are implemented one at a time — see `DEVELOPMENT_PLAN.md` → "Phase Progress Log".
 
 ## Highlights
@@ -128,6 +128,14 @@ Phase 7 (2026-08-30):
 - Preview endpoint `POST /smart/classify` (authenticated, admin/developer-facing) returns category, confidence, matched keywords, issue and location.
 - `app/utils/text.py` — simple normalize/tokenize helpers (no NLP libraries).
 - 219 pytest tests green (206 prior + 13 Phase 7: WiFi/network, electrical, plumbing, case-insensitive, normalization, ambiguous, no-match, confidence behaviour, issue/location extraction).
+
+Phase 8 (2026-08-30):
+
+- **Priority Engine** — deterministic, explainable rule-based scoring (`PriorityEngine` in `app/smart/priority_engine.py`, `PriorityResult` in `app/smart/base.py`): severity points (LOW 0 · MEDIUM 1 · HIGH 2 · CRITICAL 3) + urgency-keyword bonus (+2; urgent, emergency, fire, flooding, electric shock, …) + category risk (+2 safety-critical HOSTEL/INFRASTRUCTURE/LABORATORY, +1 other known category) + scale bonus (≥10 affected users +1, ≥100 +2).
+- Tier mapping: ≤1 LOW · 2–3 MEDIUM · 4–6 HIGH · ≥7 CRITICAL. Every result carries a one-line `explanation` plus a `priority_elements` factor breakdown persisted to the existing JSONB column — no migration.
+- Integration in `POST /complaints` is **gap-filling only**: an explicitly provided `priority` always wins (the engine is skipped and `priority_score` stays NULL); otherwise the engine fills `priority` + `priority_score`, reusing the Phase 7 classification's `category_code` when the category was auto-classified (the classifier is never re-run).
+- Preview endpoint `POST /smart/priority` (authenticated) returns the priority, score, all four factor scores, matched urgency keywords and the explanation — nothing is persisted.
+- 233 pytest tests green (219 prior + 14 Phase 8: LOW/MEDIUM/HIGH/CRITICAL scenarios, factor contributions, case-insensitivity, no-keyword default, thresholds, score-sum invariant, explicit-priority-wins).
 
 ## Quick Start (Local Development)
 

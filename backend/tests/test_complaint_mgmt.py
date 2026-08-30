@@ -119,7 +119,21 @@ def test_create_complaint_authenticated_success(client, seeded_db):
     assert body["reporter"]["id"] == str(user.id)
     assert body["department"]["code"] == "IT_PORTAL"
     assert body["location"] == "D204"
-    assert body["priority_score"] is None  # no Priority Engine yet
+    # Phase 8: the priority engine fills the score when the reporter did not
+    # pick a priority (severity MEDIUM=1 + category risk → small positive score).
+    assert body["priority_score"] is not None
+    assert 0 < float(body["priority_score"]) <= 100
+
+
+def test_create_complaint_explicit_priority_wins(client, seeded_db):
+    """An explicitly chosen priority is never overwritten; the engine is skipped."""
+    user = make_fast_user(seeded_db, email="comp.prio@campus.edu")
+    token = user_token(seeded_db, user)
+
+    body = create_complaint(client, token, seeded_db, priority="CRITICAL")
+
+    assert body["priority"] == "CRITICAL"
+    assert body["priority_score"] is None  # engine did not run for explicit input
 
 
 def test_create_complaint_reporter_from_authenticated_user(client, seeded_db):

@@ -1,15 +1,19 @@
-"""Classifier interface (Phase 7).
+"""Smart Engine interfaces (Phases 7–8).
 
-The rest of the application depends only on this tiny ABC and the
-:class:`ClassificationResult` value object. The concrete rule-based
-implementation lives in :mod:`app.smart.rule_based_classifier`; a future
-ML/LLM classifier can replace it behind the exact same interface.
+The application depends only on these small ABCs and the dataclasses that
+travel with them. The concrete rule-based implementations live in
+:mod:`app.smart.rule_based_classifier` and
+:mod:`app.smart.priority_engine`; a future ML/LLM classifier can replace
+either behind the exact same interfaces.
 """
 
 from __future__ import annotations
 
 import abc
 from dataclasses import dataclass, field
+
+from app.models.enums import SmartPriority
+from app.models.enums import SmartSeverity
 
 
 @dataclass(frozen=True)
@@ -29,6 +33,26 @@ class ClassificationResult:
     matched_keywords: list[str] = field(default_factory=list)
     issue: str | None = None
     location: str | None = None
+
+
+@dataclass(frozen=True)
+class PriorityResult:
+    """Output of :meth:`PriorityEngine.compute_priority`.
+
+    Every numeric field is a simple float so the whole breakdown can be
+    serialised to the ``priority_elements`` JSONB column and shown on a
+    dashboard.  ``explanation`` is a short human-readable sentence suitable
+    for display.
+    """
+
+    priority: SmartPriority
+    score: float
+    severity_score: float
+    urgency_score: float
+    category_risk_score: float
+    scale_score: float
+    urgency_matched: list[str] = field(default_factory=list)
+    explanation: str = ""
 
 
 class Classifier(abc.ABC):

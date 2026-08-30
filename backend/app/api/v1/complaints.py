@@ -78,6 +78,7 @@ from app.schemas.complaints import (
     StatusHistoryOut,
     StatusUpdateRequest,
 )
+from app.smart.priority_engine import PriorityEngine
 from app.smart.rule_based_classifier import RuleBasedClassifier
 from app.utils.text import normalize
 
@@ -259,6 +260,19 @@ def _classify_complaint(title: str, description: str):
     return RuleBasedClassifier().classify(title, description)
 
 
+def _compute_priority(
+    title: str,
+    description: str,
+    severity: SmartSeverity,
+    affected_users_count: int,
+    category_code: str | None,
+):
+    """Run the Phase 8 rule-based priority engine (never raises)."""
+    return PriorityEngine().compute_priority(
+        title, description, severity, affected_users_count, category_code
+    )
+
+
 def _safe_ip(host: str | None) -> str | None:
     """Only persist values that are actually valid IP addresses (INET column)."""
     if not host:
@@ -400,6 +414,7 @@ def create_complaint(
     category_id = payload.category_id
     issue = payload.issue
     location = payload.location
+    classification = None  # set by Phase 7 when category_id is omitted
     if category_id is None:
         classification = _classify_complaint(payload.title, payload.description)
         if classification.category_code is not None:
@@ -418,6 +433,34 @@ def create_complaint(
         if location is None and classification is not None:
             location = classification.location
 
+    # Phase 8 — priority calculation (gap-filling only). When the reporter
+    # explicitly set a priority (payload.priority in model_fields_set), that
+    # choice always wins. Otherwise the rule-based engine scores the complaint
+    # from severity + urgency keywords + category risk + scale.
+    priority = payload.priority
+    priority_score = None
+    priority_elements = None
+    if "priority" not in payload.model_fields_set:
+        # Resolve category_code for category-risk scoring — reuse the Phase 7
+        # classification result when available, or look up the explicit one.
+        category_code: str | None = None
+        if classification is not None and classification.category_code is not None:
+            category_code = classification.category_code
+        elif category_id is not None:
+            category_code = db.scalar(
+                select(ComplaintCategory.code).where(ComplaintCategory.id == category_id)
+            )
+        result = _compute_priority(
+            payload.title,
+            payload.description,
+            payload.severity,
+            payload.affected_users_count,
+            category_code,
+        )
+        priority = result.priority
+        priority_score = result.score
+        priority_elements = PriorityEngine.to_elements(result)
+
     complaint = Complaint(
         title=payload.title,
         description=payload.description,
@@ -426,7 +469,9 @@ def create_complaint(
         location=location,
         reported_by=current.id,
         department_id=department.id,
-        priority=payload.priority,
+        priority=priority,
+        priority_score=priority_score,
+        priority_elements=priority_elements,
         severity=payload.severity,
         affected_users_count=payload.affected_users_count,
     )

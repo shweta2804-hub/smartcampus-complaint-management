@@ -322,6 +322,47 @@ Keyword rules live in `app/smart/data/categories.yaml` and reference the DB cate
 - If `category_id` is **omitted**, the classifier fills in the category (looked up from the seeded DB), plus any blank `issue`/`location` fields.
 - The classifier **never overwrites** an explicitly-provided field.
 
+## Phase 8 — Priority Engine
+
+> Phase 8 adds a deterministic, explainable **rule-based** priority engine — no
+> ML/LLM/external APIs. Like classification, it runs as a **gap-filler** inside
+> `POST /complaints` and is exposed as a preview endpoint.
+
+### Scoring (step by step)
+
+`priority_score = severity + urgency + category_risk + scale`
+
+1. **Severity** — the reporter-chosen severity is worth `LOW 0 · MEDIUM 1 · HIGH 2 · CRITICAL 3`.
+2. **Urgency bonus** — `+2` when any urgency keyword (`urgent`, `immediately`, `emergency`, `asap`, `serious`, `dangerous`, `fire`, `flooding`, `electric shock`, `critical`, `right now`, …) appears in the normalized title + description.
+3. **Category risk** — `+2` for safety-critical categories (`HOSTEL`, `INFRASTRUCTURE`, `LABORATORY`), `+1` for any other known category, `0` when unknown.
+4. **Scale bonus** — `+1` when `affected_users_count ≥ 10`, `+2` when `≥ 100`.
+
+### Tier mapping
+
+| Total score | Priority |
+| ----------- | -------- |
+| ≤ 1 | `LOW` |
+| 2–3 | `MEDIUM` |
+| 4–6 | `HIGH` |
+| ≥ 7 | `CRITICAL` |
+
+Every result includes a human-readable `explanation`, e.g.
+`severity=HIGH (2.0), urgency=fire (+2.0), category_risk=LABORATORY (+2.0), scale=50 users (+1.0) -> total=7.0 -> CRITICAL`.
+
+### Endpoints
+
+| Endpoint | Auth | Roles |
+| -------- | ---- | ----- |
+| `POST /smart/priority` | required | any authenticated user (preview) |
+
+- **Preview:** `POST /smart/priority` takes `{title, description, severity?, affected_users_count?, category_code?}` and returns `priority`, `score`, the four factor scores, `urgency_matched` and `explanation`. Nothing is persisted.
+
+### Integration with `POST /complaints`
+
+- If the reporter **explicitly** provided `priority`, the engine is **not** run — the manual choice always wins and `priority_score` stays `null`.
+- Otherwise the engine computes `priority` + `priority_score` and stores the factor breakdown in the existing `priority_elements` JSONB column (no migration).
+- The engine reuses the Phase 7 classification's `category_code` when the category was auto-classified, or looks up the code of an explicitly chosen category — the classifier is never re-run.
+
 ## Endpoint → RBAC matrix (Phase 3)
 
 | Endpoint | Auth | Roles |
