@@ -28,24 +28,43 @@ Design notes
 
 from __future__ import annotations
 
+import hashlib
 import ipaddress
 import math
 import uuid
 from datetime import datetime, timezone
+from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    HTTPException,
+    Query,
+    Request,
+    UploadFile,
+    status,
+)
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.api.v1.dependencies import require_authenticated_user
 from app.core import permissions
+from app.core.config import settings
 from app.db.session import get_db
 from app.models.audit import AuditLog
-from app.models.complaint import Complaint, ComplaintComment, ComplaintStatusHistory
+from app.models.complaint import (
+    Complaint,
+    ComplaintAttachment,
+    ComplaintComment,
+    ComplaintStatusHistory,
+)
 from app.models.enums import SmartPriority, SmartSeverity, SmartStatus
 from app.models.identity import User
 from app.models.organization import ComplaintCategory, Department
+from app.providers.storage.factory import get_storage_service
 from app.schemas.complaints import (
+    AttachmentOut,
     CategoryRef,
     CommentCreate,
     CommentOut,
@@ -268,6 +287,87 @@ def _audit(
             user_agent=user_agent,
         )
     )
+# --- attachment upload (Phase 6) ----------------------------------------------
+
+
+# Allowed attachment types: extension -> canonical media type. The extension
+# allowlist is the primary gate (ARCHITECTURE.md §8); the media type declared
+# by the client and the file's magic bytes must also agree with it.
+ALLOWED_ATTACHMENT_TYPES: dict[str, str] = {
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".png": "image/png",
+    ".gif": "image/gif",
+    ".webp": "image/webp",
+    ".pdf": "application/pdf",
+    ".txt": "text/plain",
+    ".csv": "text/csv",
+}
+
+
+def _sniff_media_type(content: bytes) -> str | None:
+    """Recognise binary formats by magic bytes (None = no signature defined)."""
+    if content.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if content.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if content[:6] in (b"GIF87a", b"GIF89a"):
+        return "image/gif"
+    if content.startswith(b"%PDF"):
+        return "application/pdf"
+    if content[:4] == b"RIFF" and content[8:12] == b"WEBP":
+        return "image/webp"
+    return None
+
+
+def _validate_attachment(
+    file_name: str | None,
+    declared_type: str | None,
+    content: bytes,
+) -> tuple[str, str]:
+    """Validate an upload and return ``(safe_name, canonical_media_type)``."""
+    if not file_name:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Attachment requires a filename.",
+        )
+    safe_name = Path(file_name).name  # strip any directory components
+    safe_name = "".join(ch for ch in safe_name if ch.isprintable()).strip(" .")
+    extension = Path(safe_name).suffix.lower()
+    expected = ALLOWED_ATTACHMENT_TYPES.get(extension)
+    if expected is None:
+        raise HTTPException(
+            status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+            detail=f"File type '{extension or '(none)'}' is not allowed.",
+        )
+    if declared_type:
+        declared = declared_type.split(";")[0].strip().lower()
+        if declared and declared != expected:
+            raise HTTPException(
+                status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+                detail=f"Declared media type '{declared}' does not match "
+                f"'{expected}'.",
+            )
+    if not content:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Cannot upload an empty file.",
+        )
+    if len(content) > settings.upload_max_size_bytes:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=f"Attachment exceeds the "
+            f"{settings.upload_max_size_bytes}-byte limit.",
+        )
+    sniffed = _sniff_media_type(content)
+    if sniffed is not None and sniffed != expected:
+        raise HTTPException(
+            status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+            detail="File content does not match its declared type.",
+        )
+    return safe_name, expected
+
+
 # --- endpoints ---------------------------------------------------------------
 
 
@@ -677,3 +777,79 @@ def get_status_history(
         )
         for e in entries
     ]
+
+
+@router.post(
+    "/{complaint_id}/attachments",
+    response_model=AttachmentOut,
+    status_code=status.HTTP_201_CREATED,
+)
+def upload_attachment(
+    complaint_id: uuid.UUID,
+    file: UploadFile = File(...),
+    request: Request = None,  # type: ignore[assignment]
+    db: Session = Depends(get_db),
+    current: User = Depends(require_authenticated_user),
+) -> AttachmentOut:
+    """Attach a file to a complaint the requester may view (Phase 6).
+
+    Only metadata is persisted in ``complaint_attachments`` — the binary goes
+    to the configured :class:`StorageService`. The file is validated before
+    anything is written: extension allowlist, declared media type, magic-byte
+    sniff and a size cap. Duplicate content on the same complaint → 409.
+    """
+    complaint = _get_complaint(db, complaint_id)
+    _ensure_view(current, complaint)
+
+    content = file.file.read()
+    safe_name, media_type = _validate_attachment(
+        file.filename, file.content_type, content
+    )
+    sha256_digest = hashlib.sha256(content).hexdigest()
+
+    # Idempotence: the same file must not be attached twice to one complaint
+    # (the schema also enforces this with a unique index on
+    # (complaint_id, sha256_hash)).
+    duplicate = db.scalar(
+        select(ComplaintAttachment).where(
+            ComplaintAttachment.complaint_id == complaint.id,
+            ComplaintAttachment.sha256_hash == sha256_digest,
+        )
+    )
+    if duplicate is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This file is already attached to the complaint.",
+        )
+
+    stored = get_storage_service().upload(
+        safe_name, content, media_type, prefix=f"complaints/{complaint.id}"
+    )
+    attachment = ComplaintAttachment(
+        complaint_id=complaint.id,
+        uploaded_by=current.id,
+        file_name=safe_name,
+        content_type=stored.content_type,
+        storage_provider=settings.storage_provider,
+        object_key=stored.object_key,
+        file_size_bytes=stored.size,
+        sha256_hash=stored.sha256,
+    )
+    db.add(attachment)
+    db.flush()
+    _audit(
+        db,
+        user_id=current.id,
+        action="COMPLAINT.ATTACHMENT",
+        entity_id=complaint.id,
+        new_values={
+            "attachment_id": str(attachment.id),
+            "file_name": safe_name,
+            "file_size_bytes": stored.size,
+            "storage_provider": settings.storage_provider,
+        },
+        request=request,
+    )
+    db.commit()
+    db.refresh(attachment)
+    return AttachmentOut.model_validate(attachment)

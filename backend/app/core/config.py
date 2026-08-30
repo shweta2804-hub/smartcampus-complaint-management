@@ -35,10 +35,20 @@ class Settings(BaseSettings):
     redis_url: str = "redis://localhost:6379/0"
     queue_provider: str = "redis"  # redis (Semester 1) | sqs (Semester 2)
 
-    # --- Object storage ---
+    # --- Object storage (Phase 6) ---
     storage_provider: str = "local"  # local (development) | s3 (cloud)
     storage_bucket: str = "smartcampus-uploads"
     storage_region: str = ""
+    # LocalStorage root directory (development; `uploads/` is git-ignored).
+    storage_dir: str = "uploads"
+    # Per-file attachment cap enforced by the API before storage is touched.
+    upload_max_size_bytes: int = 10 * 1024 * 1024  # 10 MB
+    # S3-compatible endpoint (MinIO in dev, AWS in the cloud). Empty = AWS default.
+    storage_endpoint_url: str = ""
+    # S3/MinIO credentials (optional). Empty = boto3's normal credential chain —
+    # never hardcode real credentials in the repository.
+    storage_access_key: str = ""
+    storage_secret_key: str = ""
 
     # --- Email / notifications ---
     email_provider: str = "console"  # console | smtp | http

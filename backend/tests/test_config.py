@@ -30,6 +30,12 @@ def test_defaults_match_the_documented_configuration() -> None:
     assert settings.queue_provider == "redis"
     assert settings.storage_provider == "local"
     assert settings.email_provider == "console"
+    # Phase 6 storage defaults (environment-driven, dev-safe).
+    assert settings.storage_dir == "uploads"
+    assert settings.upload_max_size_bytes == 10 * 1024 * 1024
+    assert settings.storage_endpoint_url == ""
+    assert settings.storage_access_key == ""
+    assert settings.storage_secret_key == ""
 
 
 def test_cors_origins_are_parsed_from_comma_separated_string() -> None:

@@ -4,7 +4,7 @@
 
 A final-year B.Tech Cloud Computing project. A React + FastAPI + PostgreSQL platform where students, faculty, staff, PBL coordinators, department heads, and admins report, auto-classify, route, assign, track, resolve, and analyze college complaints — powered by an explainable **Smart Engine** and built on a **cloud-provider-independent** architecture.
 
-> **Status:** Phases 1–5 complete (architecture/setup, database, authentication, management layer, complaint management) as of 2026-08-30.
+> **Status:** Phases 1–6 complete (architecture/setup, database, authentication, management layer, complaint management, storage + attachments) as of 2026-08-30.
 > Phases are implemented one at a time — see `DEVELOPMENT_PLAN.md` → "Phase Progress Log".
 
 ## Highlights
@@ -65,7 +65,7 @@ Planned-but-not-yet-created (phase-gated):
 `docker-compose.prod.yml` + `deploy/` (Phases 16-17),
 `CLOUD_DEPLOYMENT.md` (Phase 17).
 
-## Current Status — Phase 5 complete
+## Current Status — Phase 6 complete
 
 Phase 1 (2026-08-23):
 
@@ -110,6 +110,15 @@ Phase 5 (2026-08-30):
 - Every mutation is audited (`audit_logs`) with actor + old/new values (never credentials); `resolved_at` is captured per request rather than at module import.
 - Attachment metadata only (no binaries in PostgreSQL) — the upload flow arrives with the Phase 6 StorageService.
 - 180 pytest tests green (121 prior + 59 Phase 5, including the mandated end-to-end workflow test: student creates → staff sees → resolves → reporter sees RESOLVED).
+
+Phase 6 (2026-08-30):
+
+- **Storage abstraction** (`app/providers/storage/`): `StorageService` ABC + `LocalStorage` (files under `STORAGE_DIR`, dev default `uploads/`, git-ignored) + `S3Storage` (boto3, any S3-compatible endpoint — MinIO dev container or AWS S3) + `get_storage_service()` factory reading `STORAGE_PROVIDER`. Provider switch is a configuration change, never a code change.
+- `POST /complaints/{id}/attachments` — multipart upload. The `complaint_attachments` table (Phase 2) stores **metadata only**: file name (sanitised basename), media type, provider, server-generated object key, size, and a sha256 hash. Validation before any byte is persisted: extension allowlist (images/PDF/txt/csv), declared media-type match, magic-byte content sniff, size cap (`UPLOAD_MAX_SIZE_BYTES`, default 10 MB). Identical content on the same complaint → `409`.
+- `GET /attachments/{id}/download` — the authenticated, RBAC-scoped download route (same object-level visibility as the owning complaint); `Content-Disposition: attachment`. Missing stored file → `404`.
+- Security: client filenames never become filesystem paths (UUID object keys), no public URLs, uploads are audited (`COMPLAINT.ATTACHMENT`), credentials for S3/MinIO come from the environment only.
+- Dev S3 tests run against a profile-gated MinIO service (`docker compose --profile storage up -d minio`); the S3 test skips when `TEST_S3_ENDPOINT` is not set.
+- 206 pytest tests green (180 prior + 26 Phase 6: storage providers incl. real MinIO round-trip, upload/download API, validation + RBAC).
 
 ## Quick Start (Local Development)
 

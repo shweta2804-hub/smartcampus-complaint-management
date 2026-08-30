@@ -235,6 +235,62 @@ in the allow-list — roles are an allow-list, not a hierarchy.
   `403`, never a data leak); reporter integrity on create; inactive users are
   rejected on every request; unauthenticated access → `401`.
 
+## Phase 6 — Attachments + Storage Abstraction
+
+> Phase 6 makes complaint attachments real. Files live in a **storage
+> provider** behind the `StorageService` ABC (`local` disk in development,
+> any S3-compatible store — MinIO dev container or AWS S3 — via `s3`); the
+> PostgreSQL `complaint_attachments` table (created in Phase 2) stores **only
+> metadata** (file name, media type, provider, object key, size, sha256). The
+> provider is selected by `STORAGE_PROVIDER` — a configuration change, never a
+> code change.
+
+### Storage providers
+
+| Provider | Files | Selected by |
+| -------- | ----- | ----------- |
+| `LocalStorage` | `app/providers/storage/local.py` | `STORAGE_PROVIDER=local` (default) |
+| `S3Storage`    | `app/providers/storage/s3.py`   | `STORAGE_PROVIDER=s3` |
+
+- Factory `get_storage_service()` (`app/providers/storage/factory.py`) builds
+  the configured provider; routes never import a concrete provider.
+- `LocalStorage` writes under `STORAGE_DIR` (default `uploads/`, git-ignored);
+  object keys are **server-generated UUIDs**, so a client filename never
+  becomes a filesystem path.
+- `S3Storage` uses boto3 against `STORAGE_BUCKET`, optional
+  `STORAGE_ENDPOINT_URL` (MinIO/AWS-compatible), `STORAGE_REGION` and optional
+  `STORAGE_ACCESS_KEY`/`STORAGE_SECRET_KEY` (empty → boto3 credential chain).
+  Dev MinIO runs with `docker compose --profile storage up -d minio`.
+
+### Attachment endpoints
+
+| Endpoint | Auth | Roles |
+| -------- | ---- | ----- |
+| `POST /complaints/{id}/attachments` | required | any role with access to the complaint |
+| `GET /attachments/{id}/download` | required | same scope as the owning complaint |
+
+- **Upload** is `multipart/form-data` (`file` field). Validation before any
+  byte is persisted: extension allowlist (`.jpg/.jpeg/.png/.gif/.webp` images,
+  `.pdf`, `.txt`, `.csv`), declared media type must match the extension, magic
+  bytes are sniffed for binary types, size cap `UPLOAD_MAX_SIZE_BYTES`
+  (default 10 MB) → `413`, empty files → `422`. Rejections of the type are
+  `415 Unsupported Media Type`.
+- The **same content** (identical sha256) cannot be attached twice to one
+  complaint → `409` (also enforced by a unique index in the schema). The
+  stored `sha256_hash` lets anyone verify byte-for-byte integrity after
+  download.
+- **Download** is the authenticated, RBAC-scoped route only — files never get
+  a public URL. Object-level access control is the complaint's own visibility
+  rule (reporter / department staff+head / admin / PBL area), so a user cannot
+  download an attachment for a complaint they may not view (`403`). A metadata
+  row whose stored object is missing → `404`.
+- **Audit:** every upload appends a `COMPLAINT.ATTACHMENT` `audit_logs` row
+  (attachment id, file name, size, provider — never file content).
+- **Security notes:** `Content-Disposition` forces a download (no inline HTML
+  execution); client filenames are sanitised to a portable basename; download
+  headers quote the filename for non-ASCII names; `UploadFile` is read fully
+  into memory only after the size cap is checked at the framework level.
+
 ## Endpoint → RBAC matrix (Phase 3)
 
 | Endpoint | Auth | Roles |
