@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 
 import { useAuth } from "./auth/AuthContext";
+import { ReferenceDataSection } from "./components/ReferenceData";
 
 interface HealthResponse {
   status: string;
@@ -208,6 +209,7 @@ export default function App() {
       </p>
 
       <SessionCard />
+      <ReferenceDataSection />
       <HealthCard />
 
       <p className="hint">

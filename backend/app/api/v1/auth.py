@@ -40,47 +40,20 @@ from app.models.auth import RefreshToken
 from app.models.identity import Role, User
 from app.models.organization import Department
 from app.schemas.auth import (
-    DepartmentOut,
     LoginRequest,
     LogoutRequest,
     MessageResponse,
     RefreshRequest,
     RegisterRequest,
-    RoleOut,
     TokenResponse,
     UserOut,
 )
+from app.schemas.users import to_user_out
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
 # --- helpers ---------------------------------------------------------------
-
-
-def _user_out(user: User) -> UserOut:
-    """Explicit serialiser — touches relationships while the session is open.
-
-    Deliberately NOT ``from_attributes`` on the ORM class: that would make it
-    far too easy for a future field addition to leak ``password_hash``.
-    """
-    return UserOut(
-        id=user.id,
-        email=user.email,
-        full_name=user.full_name,
-        roll_no=user.roll_no,
-        phone=user.phone,
-        role=RoleOut(code=user.role.code, name=user.role.name),
-        department=(
-            DepartmentOut(
-                id=user.department.id, name=user.department.name, code=user.department.code
-            )
-            if user.department is not None
-            else None
-        ),
-        is_active=user.is_active,
-        last_login_at=user.last_login_at,
-        created_at=user.created_at,
-    )
 
 
 def _issue_refresh_token(db: Session, user_id) -> str:
@@ -154,7 +127,7 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)) -> UserOut
     )
     db.add(user)
     db.commit()
-    return _user_out(user)
+    return to_user_out(user)
 
 
 @router.post("/login", response_model=TokenResponse)
@@ -270,5 +243,5 @@ def logout(
 @router.get("/me", response_model=UserOut)
 def me(current_user: User = Depends(get_current_user)) -> UserOut:
     """Return the authenticated user's own safe profile."""
-    return _user_out(current_user)
+    return to_user_out(current_user)
 

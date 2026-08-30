@@ -107,6 +107,20 @@ been revoked.`) / expired (`Refresh token has expired.`) / deactivated user.
 (`Not authenticated` / `Could not validate credentials` / `Token has expired`)
 or deactivated account (checked on every request, not only at login).
 
+## SmartCampus reference areas
+
+The system is organised around the approved college areas (reference data in
+the seeded `departments` and `complaint_categories` tables — the database is the
+source of truth):
+
+- PBL Management
+- Classroom Maintenance
+- Laboratory
+- Attendance / Examination (Academic)
+- IT Support (IT & Portal)
+- Library
+- Campus Facilities
+
 ## RBAC foundation
 
 Reusable FastAPI dependency factories (`app/api/v1/dependencies.py`) guard every
@@ -124,6 +138,102 @@ resolvers `STAFF`; department-scoped `DEPARTMENT_HEAD`; PBL programme
 `PBL_COORDINATOR`; system administrators `ADMIN`. Semantics: **401** =
 unauthenticated (no/invalid credentials), **403** = authenticated but role not
 in the allow-list — roles are an allow-list, not a hierarchy.
+
+## Phase 4 — Users, Departments, Categories
+
+> Phase 4 delivers the management layer for reference data. Reads are for any
+> authenticated user; mutations are ADMIN-only (per `DEVELOPMENT_PLAN.md`
+> Phase 4 "admin-only mutators"). `DEPARTMENT_HEAD` gains department-scoped
+> visibility. No complaint logic is implemented in this phase.
+
+### Users
+
+| Endpoint | Auth | Roles |
+| -------- | ---- | ----- |
+| `GET /users` | required | ADMIN (all) · DEPARTMENT_HEAD (own dept) |
+| `POST /users` | required | ADMIN |
+| `GET /users/{id}` | required | self · ADMIN · DEPARTMENT_HEAD (own dept) |
+| `PATCH /users/{id}` | required | self (`full_name`,`phone`) · ADMIN (+`role_code`,`department_code`,`is_active`) |
+| `GET /roles` | required | any |
+
+- **Create** accepts any seeded `role_code` (the controlled path for privileged
+  roles) → `409` duplicate email, `422` unknown role/inactive department.
+- **Update** — students/faculty may edit only their own `full_name`/`phone`;
+  touching `role_code`/`department_code`/`is_active` or another user → `403`
+  (privilege-escalation guard). ADMIN may change roles/departments/status.
+- Responses use the safe `UserOut` shape — password/token material is never
+  serialised.
+- Deactivating a user (`is_active=false`) immediately blocks new logins and all
+  authenticated requests (Phase 3 `get_current_user` re-checks status).
+
+### Departments
+
+| Endpoint | Auth | Roles |
+| -------- | ---- | ----- |
+| `GET /departments` | required | any (filters: `is_active`, `q`) |
+| `POST /departments` | required | ADMIN |
+| `GET /departments/{id}` | required | any |
+| `PATCH /departments/{id}` | required | ADMIN |
+| `GET /departments/{id}/users` | required | ADMIN · DEPARTMENT_HEAD (own dept) |
+
+- `code` is immutable; unique `code` and `name` are enforced → `409` on
+  duplicate. `head_user_id` must reference an existing, active user → `422`.
+
+### Complaint categories
+
+| Endpoint | Auth | Roles |
+| -------- | ---- | ----- |
+| `GET /categories` | required | any (filters: `department_id`, `department_code`, `is_active`) |
+| `POST /categories` | required | ADMIN |
+| `GET /categories/{id}` | required | any |
+| `PATCH /categories/{id}` | required | ADMIN |
+
+- `code` is immutable; unique code → `409`. `default_department_id` must be an
+  existing, active department (NOT NULL + RESTRICT in the schema) → `422`.
+
+## Phase 5 — Complaint Management
+
+> Phase 5 implements the complaint lifecycle on the Phase 2 schema (no new
+> tables, no migration). The Smart Engine (classification, priority, routing,
+> assignment, duplicates, SLA) plugs in during Phases 7–11; nothing here depends
+> on it. Attachment metadata already exists in the schema, but the upload flow
+> arrives with the Phase 6 `StorageService` — PostgreSQL stores metadata only.
+
+### Complaints
+
+| Endpoint | Auth | Roles |
+| -------- | ---- | ----- |
+| `POST /complaints` | required | any active role (reporter = authenticated user) |
+| `GET /complaints` | required | own · department (STAFF/HEAD) · PBL area (PBL Coordinator) · all (ADMIN) |
+| `GET /complaints/{id}` | required | same scope as list |
+| `PATCH /complaints/{id}` | required | STAFF · DEPARTMENT_HEAD (own dept) · ADMIN |
+| `PATCH /complaints/{id}/status` | required | STAFF · DEPARTMENT_HEAD (own dept) · ADMIN |
+| `POST /complaints/{id}/resolve` | required | STAFF · DEPARTMENT_HEAD (own dept) · ADMIN |
+| `POST /complaints/{id}/comments` | required | any role with access (internal notes: management roles only) |
+| `GET /complaints/{id}/comments` | required | same scope as list (internal notes hidden from regular reporters) |
+| `GET /complaints/{id}/status-history` | required | same scope as list |
+
+- **Create** accepts only user-meaningful fields (`title`, `description`,
+  `category_id`, `issue`, `location`, `department_id`, `severity`,
+  `affected_users_count`, `priority`). Every other field is excluded from the
+  schema (`extra="forbid"` → `422`), so no client can set the reporter, status,
+  assignee, priority score or SLA/duplicate fields at creation.
+- **List filters:** `status`, `priority`, `severity`, `category_id`,
+  `department_id`, `reported_by`, `assignee_id`, `location` (ILIKE), and
+  `created_from`/`created_to`; `page`/`limit` (`limit ≤ 100`). The SQL query is
+  permission-scoped by role *before* filters are applied — the full table is
+  never loaded into Python.
+- **Status flow:** only management roles may transition status. Every
+  transition appends a `complaint_status_history` row (`from`, `to`, actor,
+  comment). `resolved_at` is stamped on RESOLVED/CLOSED and cleared when
+  reopened; a same-status or already-resolved transition → `422`.
+- **Updates:** permitted fields may be patched (`null` clears the optional
+  fields; `department_id` cannot be nulled); protected/system fields on PATCH →
+  `422`. Every mutation writes an `audit_logs` row (old/new values) — snapshots
+  never carry password or token material.
+- **Security:** object-level IDOR checks on every read and mutation (denial →
+  `403`, never a data leak); reporter integrity on create; inactive users are
+  rejected on every request; unauthenticated access → `401`.
 
 ## Endpoint → RBAC matrix (Phase 3)
 

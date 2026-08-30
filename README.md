@@ -4,7 +4,7 @@
 
 A final-year B.Tech Cloud Computing project. A React + FastAPI + PostgreSQL platform where students, faculty, staff, PBL coordinators, department heads, and admins report, auto-classify, route, assign, track, resolve, and analyze college complaints — powered by an explainable **Smart Engine** and built on a **cloud-provider-independent** architecture.
 
-> **Status:** Phases 1–3 complete (architecture/setup, database + Alembic, authentication + RBAC) as of 2026-08-27.
+> **Status:** Phases 1–5 complete (architecture/setup, database, authentication, management layer, complaint management) as of 2026-08-30.
 > Phases are implemented one at a time — see `DEVELOPMENT_PLAN.md` → "Phase Progress Log".
 
 ## Highlights
@@ -65,7 +65,7 @@ Planned-but-not-yet-created (phase-gated):
 `docker-compose.prod.yml` + `deploy/` (Phases 16-17),
 `CLOUD_DEPLOYMENT.md` (Phase 17).
 
-## Current Status — Phase 3 complete
+## Current Status — Phase 5 complete
 
 Phase 1 (2026-08-23):
 
@@ -91,6 +91,25 @@ Phase 3 (2026-08-27):
 - JWT access tokens (HS256, `sub`/`type`/`iat`/`exp`/`jti`), secret + lifetimes from environment; bcrypt (cost 12) password hashing; deactivated users are rejected at login **and** on every authenticated request.
 - Reusable dependency factories: `get_current_user`, `get_optional_current_user`, `require_roles(...)`, `require_admin` — every future route composes these.
 - `API_DOCUMENTATION.md` created (endpoint reference + RBAC matrix); frontend auth foundation added (login/registration forms, session state, fetch client with transparent token refresh).
+
+Phase 4 (2026-08-27):
+
+- **Management layer** for users, roles, departments and complaint categories — reusing the Phase 2 models and Phase 3 RBAC (no schema changes, no new migration).
+- Users: `GET/POST /users`, `GET/PATCH /users/{id}` + `GET /roles`. Students/faculty may read/edit their own profile; ADMIN lists/creates/updates any user (the controlled path for privileged roles — no self-promotion); DEPARTMENT_HEAD lists/reads users in their own department. Safe `UserOut` serializer → password/token material never exposed; deactivation blocks login and all authenticated requests.
+- Departments: `GET /users…/departments` list/get, `POST/PATCH` (ADMIN), `GET /departments/{id}/users` (ADMIN or own dept head). Immutable unique `code`, validated `head_user_id`.
+- Categories: `GET/POST /categories`, `GET/PATCH /categories/{id}`, `POST/PATCH` ADMIN-only. Immutable unique `code`; `default_department_id` validated against an active department; filterable by department.
+- Reference areas (PBL Management, Classroom Maintenance, Laboratory, IT & Portal, Library, etc.) live in the seeded reference data — the database is the single source of truth.
+- 121 pytest tests green (86 prior + 35 Phase 4); frontend adds role-aware reference-data views (departments, categories, roles, department members).
+
+Phase 5 (2026-08-30):
+
+- **Complaint management** — full lifecycle on the Phase 2 schema (no new migration: all 14 tables and the `SC-YYYY-seq` ticket-number trigger already existed).
+- `POST /complaints` — the authenticated user is always the reporter; protected system fields (`status`, `priority_score`, `assigned_to`, SLA/duplicate fields, …) are rejected with 422. `GET /complaints` — RBAC-scoped list with filters (status, priority, severity, category, department, reporter, assignee, location ILIKE, created-range) + pagination. `GET /complaints/{id}` — IDOR-protected detail.
+- `PATCH /complaints/{id}` permitted-field updates (STAFF/DEPARTMENT_HEAD dept-scoped, ADMIN, audited old/new); `PATCH /complaints/{id}/status` controlled transitions (append-only `complaint_status_history`, `resolved_at` stamped on RESOLVED/CLOSED and cleared when reopened); `POST /complaints/{id}/resolve`; `POST/GET /complaints/{id}/comments` (public notes for any viewer; staff-internal notes restricted to management roles and hidden from regular reporters); `GET /complaints/{id}/status-history`.
+- Reporter-visibility rules: students/faculty see only their own complaints; staff/department heads see their department's; ADMIN sees all; PBL Coordinator sees the PBL Management service area.
+- Every mutation is audited (`audit_logs`) with actor + old/new values (never credentials); `resolved_at` is captured per request rather than at module import.
+- Attachment metadata only (no binaries in PostgreSQL) — the upload flow arrives with the Phase 6 StorageService.
+- 180 pytest tests green (121 prior + 59 Phase 5, including the mandated end-to-end workflow test: student creates → staff sees → resolves → reporter sees RESOLVED).
 
 ## Quick Start (Local Development)
 

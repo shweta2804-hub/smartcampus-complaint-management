@@ -165,3 +165,49 @@ export async function logout(): Promise<void> {
     clearTokens();
   }
 }
+
+// --- Phase 4: reference-data (management) endpoints --------------------------
+
+export interface RoleRef {
+  code: string;
+  name: string;
+}
+
+export interface DepartmentRecord {
+  id: string;
+  name: string;
+  code: string;
+  description: string | null;
+  is_active: boolean;
+  head_user_id: string | null;
+  head_name: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CategoryRecord {
+  id: string;
+  code: string;
+  name: string;
+  description: string | null;
+  is_active: boolean;
+  default_department: { id: string; name: string; code: string };
+  created_at: string;
+  updated_at: string;
+}
+
+export function listRoles(): Promise<RoleRef[]> {
+  return requestWithAutoRefresh<RoleRef[]>("/roles");
+}
+
+export function listDepartments(): Promise<DepartmentRecord[]> {
+  return requestWithAutoRefresh<DepartmentRecord[]>("/departments");
+}
+
+export function listCategories(): Promise<CategoryRecord[]> {
+  return requestWithAutoRefresh<CategoryRecord[]>("/categories");
+}
+
+export function listDepartmentUsers(departmentId: string): Promise<User[]> {
+  return requestWithAutoRefresh<User[]>(`/departments/${departmentId}/users`);
+}

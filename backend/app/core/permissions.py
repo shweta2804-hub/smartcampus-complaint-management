@@ -27,6 +27,9 @@ SELF_REGISTRATION_ROLES: frozenset[str] = frozenset({STUDENT, FACULTY})
 
 DEFAULT_REGISTRATION_ROLE = STUDENT
 
+AUTHENTICATED_USER = "authenticated"
+"""Pseudo-role constant used to mark entries accessible to any active user."""
+
 # Permission-group foundations (per Phase 3 brief §8 — extended, not replaced,
 # by later phases):
 RESOLVER_ROLES = frozenset({STAFF})                 # works complaint queues
@@ -37,6 +40,18 @@ SYSTEM_ADMINISTRATORS = frozenset({ADMIN})          # full administration
 PRIVILEGED_ROLES: frozenset[str] = (
     RESOLVER_ROLES | DEPARTMENT_SCOPED_ROLES | PBL_PROGRAMME_ROLES | SYSTEM_ADMINISTRATORS
 )
+
+# Phase 4 management matrix — what each group may do. These are the *project's*
+# permission groups surfaced as data (in addition to the direct role codes), so
+# the frontend and later phases can render role-appropriate actions without
+# duplicating the RBAC logic.
+MANAGE_DEPARTMENTS: frozenset[str] = frozenset({ADMIN})
+MANAGE_CATEGORIES: frozenset[str] = frozenset({ADMIN})
+LIST_ALL_USERS: frozenset[str] = frozenset({ADMIN})
+LIST_DEPARTMENT_USERS: frozenset[str] = frozenset({ADMIN, DEPARTMENT_HEAD})
+SELF_SERVICE_ROLES: frozenset[str] = frozenset({STUDENT, FACULTY, STAFF,
+                                                DEPARTMENT_HEAD,
+                                                PBL_COORDINATOR, ADMIN})
 
 
 def is_known_role(code: str) -> bool:
