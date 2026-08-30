@@ -291,6 +291,37 @@ in the allow-list — roles are an allow-list, not a hierarchy.
   headers quote the filename for non-ASCII names; `UploadFile` is read fully
   into memory only after the size cap is checked at the framework level.
 
+## Phase 7 — Smart Classification
+
+> Phase 7 adds a deterministic, explainable **rule-based** classifier to the
+> Smart Engine — no ML/LLM/external APIs. It runs as a **gap-filler** inside
+> `POST /complaints` and is also exposed as a preview endpoint.
+
+### Algorithm (step by step)
+
+1. **Normalize** — combine title + description, lowercase, strip punctuation, collapse whitespace (`app/utils/text.py`).
+2. **Tokenize** — split into word tokens (no stemming).
+3. **Vote** — for each seeded category, count how many of its YAML keywords (single-word = exact token match; multi-word = substring match) appear in the text.
+4. **Winner** — category with the most matched keywords; ties broken by YAML declaration order (stable & explainable). Common filler words (`not`, `working`, `broken`, …) are enumerated but can never decide a winner by themselves.
+5. **Confidence** = winner keyword hits ÷ total distinct words (0.0 when nothing matched).
+6. **Extraction** — simple regexes pull `issue` (noun before "is not working") and `location` (room number like `D204`, or named buildings).
+
+Keyword rules live in `app/smart/data/categories.yaml` and reference the DB category codes — the classifier never invents categories.
+
+### Endpoints
+
+| Endpoint | Auth | Roles |
+| -------- | ---- | ----- |
+| `POST /smart/classify` | required | any authenticated user (preview) |
+
+- **Preview:** `POST /smart/classify` takes `{title, description}` and returns `category_code`, `confidence`, `matched_keywords`, `issue`, `location`. Useful for debugging the classifier from Swagger UI.
+
+### Integration with `POST /complaints`
+
+- If the reporter **explicitly** chose `category_id`, the classifier is **not** consulted for the category — the manual choice always wins.
+- If `category_id` is **omitted**, the classifier fills in the category (looked up from the seeded DB), plus any blank `issue`/`location` fields.
+- The classifier **never overwrites** an explicitly-provided field.
+
 ## Endpoint → RBAC matrix (Phase 3)
 
 | Endpoint | Auth | Roles |

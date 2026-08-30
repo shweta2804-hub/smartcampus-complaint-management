@@ -347,7 +347,10 @@ def test_get_complaint_details(client, seeded_db):
     assert detail["title"] == "AC not cooling in D204"
     assert detail["description"].startswith("The air conditioner")
     assert detail["location"] == "D204"
-    assert detail["category"] is None
+    # Phase 7 auto-classifies when no explicit category was chosen; the seeded
+    # "AC"/air-conditioner keywords vote CLASSROOM_MALFUNCTION.
+    assert detail["category"] is not None
+    assert detail["category"]["code"] == "CLASSROOM_MALFUNCTION"
     assert detail["attachments"] == []
     assert detail["reporter"]["id"] == str(user.id)
 

@@ -4,7 +4,7 @@
 
 A final-year B.Tech Cloud Computing project. A React + FastAPI + PostgreSQL platform where students, faculty, staff, PBL coordinators, department heads, and admins report, auto-classify, route, assign, track, resolve, and analyze college complaints — powered by an explainable **Smart Engine** and built on a **cloud-provider-independent** architecture.
 
-> **Status:** Phases 1–6 complete (architecture/setup, database, authentication, management layer, complaint management, storage + attachments) as of 2026-08-30.
+> **Status:** Phases 1–7 complete (architecture/setup, database, authentication, management layer, complaint management, storage + attachments, Smart Classification) as of 2026-08-30.
 > Phases are implemented one at a time — see `DEVELOPMENT_PLAN.md` → "Phase Progress Log".
 
 ## Highlights
@@ -119,6 +119,15 @@ Phase 6 (2026-08-30):
 - Security: client filenames never become filesystem paths (UUID object keys), no public URLs, uploads are audited (`COMPLAINT.ATTACHMENT`), credentials for S3/MinIO come from the environment only.
 - Dev S3 tests run against a profile-gated MinIO service (`docker compose --profile storage up -d minio`); the S3 test skips when `TEST_S3_ENDPOINT` is not set.
 - 206 pytest tests green (180 prior + 26 Phase 6: storage providers incl. real MinIO round-trip, upload/download API, validation + RBAC).
+
+Phase 7 (2026-08-30):
+
+- **Smart Classification** — deterministic, explainable rule-based classifier (`RuleBasedClassifier` in `app/smart/rule_based_classifier.py`, `Classifier` ABC in `app/smart/base.py`). Pipeline: normalize (lowercase, strip punctuation, collapse whitespace) → tokenize → keyword-vote per category → winner = most keyword matches (stable tie-break by YAML order) → issue/location extraction via simple regexes. Keyword rules live in `app/smart/data/categories.yaml`, mapping directly to the seeded category codes — the classifier never invents a category concept.
+- Confidence = matched keywords for the winner / total distinct words scanned; 0.0 when no keywords match (→ `category_code = None`).
+- Integration in `POST /complaints` is **gap-filling only**: when the reporter explicitly chose a category, the classifier is not consulted for the category (manual choice always wins); when `category_id` is omitted, the classifier fills in the category plus any blank `issue`/`location` fields.
+- Preview endpoint `POST /smart/classify` (authenticated, admin/developer-facing) returns category, confidence, matched keywords, issue and location.
+- `app/utils/text.py` — simple normalize/tokenize helpers (no NLP libraries).
+- 219 pytest tests green (206 prior + 13 Phase 7: WiFi/network, electrical, plumbing, case-insensitive, normalization, ambiguous, no-match, confidence behaviour, issue/location extraction).
 
 ## Quick Start (Local Development)
 

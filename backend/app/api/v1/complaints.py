@@ -78,6 +78,8 @@ from app.schemas.complaints import (
     StatusHistoryOut,
     StatusUpdateRequest,
 )
+from app.smart.rule_based_classifier import RuleBasedClassifier
+from app.utils.text import normalize
 
 router = APIRouter(prefix="/complaints", tags=["complaints"])
 
@@ -248,6 +250,15 @@ def _validate_category(db: Session, category_id: uuid.UUID | None) -> None:
         )
 
 
+def _classify_complaint(title: str, description: str):
+    """Run the Phase 7 rule-based classifier (never raises on empty text).
+
+    Used only to *fill gaps* at creation: if the reporter already chose a
+    category, the classifier is not consulted for the category at all.
+    """
+    return RuleBasedClassifier().classify(title, description)
+
+
 def _safe_ip(host: str | None) -> str | None:
     """Only persist values that are actually valid IP addresses (INET column)."""
     if not host:
@@ -382,12 +393,37 @@ def create_complaint(
     _validate_category(db, payload.category_id)
     department = _validate_department(db, payload.department_id)
 
+    # Phase 7 — automatic classification only fills gaps. When the reporter
+    # explicitly chose a category (payload.category_id), that choice always
+    # wins; the classifier may still suggest issue/location if left blank. When
+    # no category was chosen, the classifier picks one from keyword votes.
+    category_id = payload.category_id
+    issue = payload.issue
+    location = payload.location
+    if category_id is None:
+        classification = _classify_complaint(payload.title, payload.description)
+        if classification.category_code is not None:
+            category = db.scalar(
+                select(ComplaintCategory).where(
+                    ComplaintCategory.code == classification.category_code,
+                    ComplaintCategory.is_active.is_(True),
+                )
+            )
+            if category is not None:
+                category_id = category.id
+        # Only fill fields the reporter left empty — never overwrite a manual
+        # value that was provided alongside an explicit category.
+        if issue is None and classification is not None:
+            issue = classification.issue
+        if location is None and classification is not None:
+            location = classification.location
+
     complaint = Complaint(
         title=payload.title,
         description=payload.description,
-        category_id=payload.category_id,
-        issue=payload.issue,
-        location=payload.location,
+        category_id=category_id,
+        issue=issue,
+        location=location,
         reported_by=current.id,
         department_id=department.id,
         priority=payload.priority,
