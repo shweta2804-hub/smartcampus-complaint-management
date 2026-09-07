@@ -1,220 +1,114 @@
-import { useEffect, useState } from "react";
-import type { FormEvent } from "react";
+// SmartCampus application shell (Frontend Demo Upgrade).
+//
+// State-based navigation (no router dependency): the auth context decides
+// between the loading / login / app states, and the page key renders the
+// matching screen inside the shared Layout. Role-based navigation filtering
+// lives in Layout; role-based page guarding mirrors it here.
+
+import { useState } from "react";
 
 import { useAuth } from "./auth/AuthContext";
+import { ComplaintDetails } from "./components/ComplaintDetails";
+import { Layout, type PageKey } from "./components/Layout";
+import { LoginPage } from "./components/LoginPage";
+import { MyComplaints } from "./components/MyComplaints";
 import { ReferenceDataSection } from "./components/ReferenceData";
+import { HelpPage, NotificationsPage, ProfilePage } from "./components/SimplePages";
+import { StaffDashboard } from "./components/StaffDashboard";
+import { StudentDashboard } from "./components/StudentDashboard";
+import { SubmitComplaint } from "./components/SubmitComplaint";
+import { Loading } from "./components/ui";
 
-interface HealthResponse {
-  status: string;
-  service: string;
-  version: string;
-  environment: string;
-}
+const STAFF_ROLES = ["STAFF", "PBL_COORDINATOR", "ADMIN"];
 
-function HealthCard() {
-  const [health, setHealth] = useState<HealthResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    fetch("/api/v1/health/live")
-      .then((response) => {
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        return response.json() as Promise<HealthResponse>;
-      })
-      .then((data) => {
-        if (!cancelled) setHealth(data);
-      })
-      .catch((err: unknown) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : String(err));
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
+function LoadingScreen() {
   return (
-    <section className="card">
-      <h2>API health</h2>
-      {health ? (
-        <p>
-          Status: <strong>{health.status}</strong> — {health.service} v{health.version} (
-          {health.environment})
-        </p>
-      ) : error ? (
-        <p className="error">Backend unreachable: {error}</p>
-      ) : (
-        <p>Checking…</p>
-      )}
-    </section>
+    <div className="boot-screen">
+      <div className="brand">
+        <div className="brand-mark">SC</div>
+        <div>
+          <div className="brand-name">SmartCampus</div>
+          <div className="brand-sub">Complaint Management System</div>
+        </div>
+      </div>
+      <Loading label="Checking your session…" />
+    </div>
   );
 }
 
-function SessionCard() {
-  const { status, user, login, register, logout } = useAuth();
-  const [mode, setMode] = useState<"login" | "register">("login");
-  const [fullName, setFullName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+function AppShell() {
+  const { user } = useAuth();
+  const [page, setPage] = useState<PageKey>("dashboard");
+  const [selectedComplaintId, setSelectedComplaintId] = useState<string | null>(null);
 
-  if (status === "loading") {
-    return (
-      <section className="card">
-        <h2>Session</h2>
-        <p>Checking your session…</p>
-      </section>
-    );
+  const isStaff = STAFF_ROLES.includes(user?.role.code ?? "");
+
+  function navigate(next: PageKey) {
+    if (next !== "complaint") setSelectedComplaintId(null);
+    setPage(next);
   }
 
-  if (user) {
-    return (
-      <section className="card">
-        <h2>Signed in</h2>
-        <p className="welcome">
-          Welcome, <strong>{user.full_name}</strong>!
-        </p>
-        <dl className="profile">
-          <div>
-            <dt>Email</dt>
-            <dd>{user.email}</dd>
-          </div>
-          <div>
-            <dt>Role</dt>
-            <dd>
-              {user.role.name} ({user.role.code})
-            </dd>
-          </div>
-          <div>
-            <dt>Department</dt>
-            <dd>
-              {user.department
-                ? `${user.department.name} (${user.department.code})`
-                : "—"}
-            </dd>
-          </div>
-        </dl>
-        <button type="button" className="button" onClick={() => void logout()}>
-          Log out
-        </button>
-      </section>
-    );
+  function openComplaint(id: string) {
+    setSelectedComplaintId(id);
+    setPage("complaint");
   }
 
-  const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setBusy(true);
-    setError(null);
-    const action =
-      mode === "login"
-        ? login(email, password)
-        : register({ full_name: fullName, email, password });
-    action
-      .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)))
-      .finally(() => setBusy(false));
-  };
+  let content: React.ReactNode;
+  switch (page) {
+    case "dashboard":
+      content = isStaff ? (
+        <StaffDashboard onOpenComplaint={(c) => openComplaint(c.id)} />
+      ) : (
+        <StudentDashboard onNavigate={navigate} onOpenComplaint={(c) => openComplaint(c.id)} />
+      );
+      break;
+    case "submit":
+      content = <SubmitComplaint onNavigate={navigate} />;
+      break;
+    case "my-complaints":
+      content = (
+        <MyComplaints onOpenComplaint={(c) => openComplaint(c.id)} onNavigate={navigate} />
+      );
+      break;
+    case "complaint":
+      content = selectedComplaintId ? (
+        <ComplaintDetails complaintId={selectedComplaintId} onBack={() => navigate("dashboard")} />
+      ) : (
+        <MyComplaints onOpenComplaint={(c) => openComplaint(c.id)} onNavigate={navigate} />
+      );
+      break;
+    case "staff":
+      content = <StaffDashboard onOpenComplaint={(c) => openComplaint(c.id)} />;
+      break;
+    case "reference":
+      content = <ReferenceDataSection />;
+      break;
+    case "notifications":
+      content = <NotificationsPage />;
+      break;
+    case "profile":
+      content = <ProfilePage />;
+      break;
+    case "help":
+      content = <HelpPage />;
+      break;
+    default:
+      content = (
+        <StudentDashboard onNavigate={navigate} onOpenComplaint={(c) => openComplaint(c.id)} />
+      );
+  }
 
   return (
-    <section className="card">
-      <h2>{mode === "login" ? "Sign in" : "Create account"}</h2>
-      <form className="auth-form" onSubmit={submit}>
-        {mode === "register" && (
-          <label className="field">
-            Full name
-            <input
-              value={fullName}
-              onChange={(event) => setFullName(event.target.value)}
-              required
-              minLength={2}
-              maxLength={150}
-              autoComplete="name"
-            />
-          </label>
-        )}
-        <label className="field">
-          Email
-          <input
-            type="email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            required
-            autoComplete="email"
-          />
-        </label>
-        <label className="field">
-          Password
-          <input
-            type="password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            required
-            minLength={8}
-            autoComplete={mode === "login" ? "current-password" : "new-password"}
-          />
-        </label>
-        {mode === "register" && (
-          <p className="hint-small">
-            8+ characters with at least one letter and one digit. Students and
-            faculty can self-register; staff roles are granted by an
-            administrator.
-          </p>
-        )}
-        {error && <p className="error">{error}</p>}
-        <button type="submit" className="button" disabled={busy}>
-          {busy ? "Please wait…" : mode === "login" ? "Sign in" : "Register"}
-        </button>
-      </form>
-      <p className="switch">
-        {mode === "login" ? (
-          <>
-            No account yet?{" "}
-            <button
-              type="button"
-              className="link"
-              onClick={() => {
-                setMode("register");
-                setError(null);
-              }}
-            >
-              Register
-            </button>
-          </>
-        ) : (
-          <>
-            Already registered?{" "}
-            <button
-              type="button"
-              className="link"
-              onClick={() => {
-                setMode("login");
-                setError(null);
-              }}
-            >
-              Sign in
-            </button>
-          </>
-        )}
-      </p>
-    </section>
+    <Layout page={page} onNavigate={navigate}>
+      {content}
+    </Layout>
   );
 }
 
 export default function App() {
-  return (
-    <main className="app">
-      <h1>SmartCampus</h1>
-      <p className="tagline">
-        Cloud-Based Intelligent College Complaint &amp; Issue Management System
-      </p>
+  const { status } = useAuth();
 
-      <SessionCard />
-      <ReferenceDataSection />
-      <HealthCard />
-
-      <p className="hint">
-        Phase 3 authentication foundation — role dashboards arrive in Phase 14.
-      </p>
-    </main>
-  );
+  if (status === "loading") return <LoadingScreen />;
+  if (status === "anonymous") return <LoginPage />;
+  return <AppShell />;
 }

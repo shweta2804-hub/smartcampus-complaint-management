@@ -4,7 +4,7 @@
 
 A final-year B.Tech Cloud Computing project. A React + FastAPI + PostgreSQL platform where students, faculty, staff, PBL coordinators, department heads, and admins report, auto-classify, route, assign, track, resolve, and analyze college complaints — powered by an explainable **Smart Engine** and built on a **cloud-provider-independent** architecture.
 
-> **Status:** Phases 1–8 complete (architecture/setup, database, authentication, management layer, complaint management, storage + attachments, Smart Classification, Priority Engine) as of 2026-08-30.
+> **Status:** Phases 1–10 complete (architecture/setup, database, authentication, management layer, complaint management, storage + attachments, Smart Classification, Priority Engine, Routing + Staff Assignment, Duplicate Detection) as of 2026-08-30.
 > Phases are implemented one at a time — see `DEVELOPMENT_PLAN.md` → "Phase Progress Log".
 
 ## Highlights
@@ -65,7 +65,7 @@ Planned-but-not-yet-created (phase-gated):
 `docker-compose.prod.yml` + `deploy/` (Phases 16-17),
 `CLOUD_DEPLOYMENT.md` (Phase 17).
 
-## Current Status — Phase 6 complete
+## Current Status — Phase 10 complete
 
 Phase 1 (2026-08-23):
 
@@ -136,6 +136,24 @@ Phase 8 (2026-08-30):
 - Integration in `POST /complaints` is **gap-filling only**: an explicitly provided `priority` always wins (the engine is skipped and `priority_score` stays NULL); otherwise the engine fills `priority` + `priority_score`, reusing the Phase 7 classification's `category_code` when the category was auto-classified (the classifier is never re-run).
 - Preview endpoint `POST /smart/priority` (authenticated) returns the priority, score, all four factor scores, matched urgency keywords and the explanation — nothing is persisted.
 - 233 pytest tests green (219 prior + 14 Phase 8: LOW/MEDIUM/HIGH/CRITICAL scenarios, factor contributions, case-insensitivity, no-keyword default, thresholds, score-sum invariant, explicit-priority-wins).
+
+Phase 9 (2026-08-30):
+
+- **Routing Engine** (`app/smart/routing_engine.py`) — deterministic category → department mapping built on the DB relationship that already exists: every seeded category carries a `default_department_id`, so a complaint is routed to its category's configured default department; a category-less complaint falls back to the seeded General department (`OTHER`). No ML, no invented departments, pure function of its inputs.
+- **Assignment Engine** (`app/smart/assignment_engine.py`) — deterministic staff pick: candidates = active STAFF users of the routed department; winner = lowest number of open (non-terminal) assigned complaints; ties break on the smallest user id. No candidates → clear 409.
+- **Assignment service** (`app/services/assignment_service.py`) — the workflow layer between routers and engines: resolves routing from the DB, builds per-staff workloads, validates assignment rules, and records everything. `app/services/audit.py` extracts the shared audit writer (one writer, no router→service duplication).
+- `POST /complaints/{complaint_id}/assign` — three modes in one endpoint: AUTO (`assignee_id` omitted → route + least-busy staff), MANUAL (`assignee_id` given, complaint unassigned), REASSIGNED (`assignee_id` given, complaint already assigned). Manual assignment never moves a complaint between departments; AUTO routes it to the category's default department. Management RBAC (ADMIN or same-department STAFF/DEPARTMENT_HEAD).
+- `GET /staff/workload` (`app/api/v1/staff.py`) — open complaints per active staff member; DEPARTMENT_HEAD sees only their own department, ADMIN any or all departments.
+- Every assignment appends an `assignment_history` row (`assignment_type` AUTO/MANUAL/REASSIGNED, `status` PENDING, notes), a first-time assignment adds a SUBMITTED/CLASSIFIED → ASSIGNED `complaint_status_history` row, and a `COMPLAINT.ASSIGN` audit entry is written.
+- 262 pytest tests green (233 prior + 29 Phase 9: routing engine, assignment engine, lowest-workload balance incl. the 3+-open case, deterministic tie-break, PBL complaint → PBL Management, no-staff 409, wrong-department/inactive/non-staff rejections, RBAC matrix, workload endpoint scoping, end-to-end create → assign → resolve).
+
+Phase 10 (2026-08-30):
+
+- **Duplicate Complaint Detection** — deterministic, explainable token-similarity matching (`DuplicateDetector` in `app/smart/duplicate_detector.py`, `DuplicateMatch` in `app/smart/base.py`). Similarity = Jaccard over meaningful word tokens: `|A ∩ B| / |A ∪ B|`, where tokens are the Phase 7 `normalize`/`tokenize` output minus stopwords and single characters (stored in a small `STOPWORDS` set). Threshold is configurable via `DUPLICATE_SIMILARITY_THRESHOLD` (default `0.55`).
+- Candidate scoping: only **non-terminal** complaints (RESOLVED/REJECTED/CLOSED excluded), never the complaint itself, and — when the category is known — only complaints of the same category (no invented categories). Winner = highest Jaccard score, ties resolve to the earliest-created complaint (stable). Empty/stopword-only text and an empty complaint table are handled safely (no match, no crash).
+- Integration in `POST /complaints` is **informational and never blocks**: on a match the complaint is flagged (`is_duplicate=true`, `master_incident_id=<master>`), a row is written to the existing `duplicate_groups` table (`matched_by=JACCARD`, similarity score), and the `COMPLAINT.CREATE` audit entry records `duplicate_of`. Creation always returns 201.
+- Preview endpoint `POST /smart/duplicate` (authenticated) returns `is_duplicate`, `similarity_score`, `matched_complaint_id` and a human-readable `reason` — nothing is persisted.
+- 280 pytest tests green (262 prior + 18 Phase 10: jaccard helpers, stopword de-noising, clear duplicate / clearly different, threshold behaviour, same-category scoping, self-exclusion, no-candidates, empty text, terminal-ignored, RBAC, preview endpoint, create integration + audit).
 
 ## Quick Start (Local Development)
 

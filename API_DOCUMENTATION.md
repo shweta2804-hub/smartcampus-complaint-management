@@ -363,6 +363,68 @@ Every result includes a human-readable `explanation`, e.g.
 - Otherwise the engine computes `priority` + `priority_score` and stores the factor breakdown in the existing `priority_elements` JSONB column (no migration).
 - The engine reuses the Phase 7 classification's `category_code` when the category was auto-classified, or looks up the code of an explicitly chosen category — the classifier is never re-run.
 
+## Phase 9 — Routing + Staff Assignment
+
+> Phase 9 closes the human-loop of the Smart Engine flow (classify →
+> prioritize → **route → assign**). Routing is deterministic and DB-driven:
+> every category carries a `default_department_id`, so no departments are ever
+> invented. Assignment is deterministic workload balancing. Both decisions are
+> explainable, audited, and stored in the Phase 2 `assignment_history` table.
+
+### Routing (step by step)
+
+1. **Category default** — if the complaint has a category, the target is that category's configured `default_department` (e.g. PBL complaint → PBL Management; projector complaint → Classroom Maintenance).
+2. **Fallback** — a category-less complaint (or one with an unmapped category) routes to the seeded General department (`OTHER`).
+3. The resolved department must exist and be active, otherwise the API returns **409** — departments are never invented.
+
+### Assignment (step by step)
+
+1. **Candidates** — active `STAFF` users of the routed department (role check via the seeded roles table).
+2. **Winner** — the candidate with the lowest number of *open* assigned complaints (open = status in SUBMITTED / CLASSIFIED / ASSIGNED / IN_PROGRESS / ESCALATED; RESOLVED, REJECTED and CLOSED no longer load a staff member).
+3. **Tie-break** — smallest user id (string form): stable, independent of DB ordering.
+4. **No candidates** — the API returns **409** with an actionable message.
+
+### Endpoints
+
+| Endpoint | Auth | Roles |
+| -------- | ---- | ----- |
+| `POST /complaints/{id}/assign` | required | ADMIN · STAFF / DEPARTMENT_HEAD of the complaint's department |
+| `GET /staff/workload` | required | ADMIN (any/all departments) · DEPARTMENT_HEAD (own department only) |
+
+- **AUTO** (`assignee_id` omitted): route via the category's default department (the complaint moves only if it was filed elsewhere) and assign the least-busy staff member. 409 when that department has no eligible staff.
+- **MANUAL / REASSIGNED** (`assignee_id` given): assign the named staff member — must be an *active STAFF user of the complaint's department* (wrong-department / inactive / non-staff / unknown → **422**); the type becomes REASSIGNED when the complaint already had an assignee. Manual assignment never moves the complaint between departments.
+- **Response** is the updated complaint (`assigned_to`, `status`, `department`); every assignment also appends an `assignment_history` row (`assignment_type`, `status` PENDING, `notes`), a first-time assignment adds a SUBMITTED/CLASSIFIED → ASSIGNED `complaint_status_history` row, and a `COMPLAINT.ASSIGN` audit entry records old/new assignee plus the routing rule and reason.
+- **Workload rows** are ordered least-busy first (open count, then name, then id) and include the staff member's department and open count.
+
+## Phase 10 — Duplicate Complaint Detection
+
+> Phase 10 adds explainable duplicate detection to the Smart Engine flow
+> (classify → prioritize → route → assign → **de-duplicate**). Similarity is
+> token-Jaccard — simple to compute and easy to defend in a viva. Detection is
+> informational: a duplicate is flagged and grouped, never blocked.
+
+### Algorithm (step by step)
+
+1. **Tokenize** — the new complaint's title + description are normalized and tokenized with the Phase 7 `normalize`/`tokenize` helpers.
+2. **De-noise** — stopwords (`the`, `is`, `not`, `and`, …) and single characters are dropped; the remaining "meaningful tokens" form the set `A`.
+3. **Candidate scope** — existing complaints that are **non-terminal** (RESOLVED/REJECTED/CLOSED excluded), never the complaint itself, and — when the category is known — only the same category.
+4. **Score** — each candidate's meaningful-token set `B` is compared with `similarity = |A ∩ B| / |A ∪ B|` (Jaccard; 0.0 when both sets are empty).
+5. **Decide** — the highest-scoring candidate is a duplicate when `similarity ≥ DUPLICATE_SIMILARITY_THRESHOLD` (default **0.55**, env-configurable). Ties resolve to the earliest-created complaint (stable).
+
+### Endpoints
+
+| Endpoint | Auth | Roles |
+| -------- | ---- | ----- |
+| `POST /smart/duplicate` | required | any authenticated user (preview) |
+
+- **Preview:** `POST /smart/duplicate` takes `{title, description, category_id?, exclude_complaint_id?}` and returns `is_duplicate`, `similarity_score`, `matched_complaint_id` and a `reason` sentence. Nothing is persisted.
+
+### Integration with `POST /complaints`
+
+- Detection runs **after** the complaint row is created and never blocks it — the response is always `201`.
+- On a match the complaint is stored with `is_duplicate = true` and `master_incident_id = <master id>`, a `duplicate_groups` row is written (`matched_by = JACCARD`, similarity score), and the `COMPLAINT.CREATE` audit entry gains a `duplicate_of` field. No match → both fields stay `null`/`false` and no group row is written.
+- Uses only existing Phase 2 tables (`complaints.is_duplicate`, `complaints.master_incident_id`, `duplicate_groups`) — no migration.
+
 ## Endpoint → RBAC matrix (Phase 3)
 
 | Endpoint | Auth | Roles |

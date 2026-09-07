@@ -101,7 +101,7 @@ async function request<T>(
 }
 
 /** Runs a request; on 401 attempts one refresh + retry (session renewal). */
-async function requestWithAutoRefresh<T>(path: string, init: RequestInit = {}): Promise<T> {
+export async function requestWithAutoRefresh<T>(path: string, init: RequestInit = {}): Promise<T> {
   try {
     return await request<T>(path, init);
   } catch (error) {

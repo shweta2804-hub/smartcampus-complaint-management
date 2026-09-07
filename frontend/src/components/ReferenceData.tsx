@@ -88,7 +88,7 @@ function DepartmentsCard() {
         {data.map((d) => (
           <li key={d.id}>
             <strong>{d.name}</strong> <span className="muted">{d.code}</span>
-            {!d.is_active ? <span className="badge">inactive</span> : null}
+            {!d.is_active ? <span className="ref-badge">inactive</span> : null}
           </li>
         ))}
       </ul>
@@ -121,7 +121,7 @@ function CategoriesCard() {
             <span className="muted">
               (dept: {c.default_department.name} / {c.default_department.code})
             </span>
-            {!c.is_active ? <span className="badge">inactive</span> : null}
+            {!c.is_active ? <span className="ref-badge">inactive</span> : null}
           </li>
         ))}
       </ul>
@@ -187,7 +187,7 @@ function DeptUsersCard() {
             <strong>{u.full_name}</strong>{" "}
             <span className="muted">{u.email}</span>
             <span className="muted">{u.role.name}</span>
-            {!u.is_active ? <span className="badge">inactive</span> : null}
+            {!u.is_active ? <span className="ref-badge">inactive</span> : null}
           </li>
         ))}
       </ul>

@@ -62,6 +62,11 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 30
     refresh_token_expire_days: int = 7
 
+    # --- Smart Engine: duplicate detection (Phase 10) ---
+    # A new complaint is flagged a duplicate when token-Jaccard similarity to
+    # the best matching existing (non-terminal) complaint meets this threshold.
+    duplicate_similarity_threshold: float = 0.55
+
     @model_validator(mode="after")
     def _refuse_insecure_jwt_secret_in_production(self) -> "Settings":
         """Production must inject a real JWT secret via the environment."""

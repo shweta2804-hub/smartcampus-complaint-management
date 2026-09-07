@@ -33,6 +33,7 @@ import ipaddress
 import math
 import uuid
 from datetime import datetime, timezone
+from decimal import Decimal
 from pathlib import Path
 
 from fastapi import (
@@ -58,11 +59,13 @@ from app.models.complaint import (
     ComplaintAttachment,
     ComplaintComment,
     ComplaintStatusHistory,
+    DuplicateGroup,
 )
 from app.models.enums import SmartPriority, SmartSeverity, SmartStatus
 from app.models.identity import User
 from app.models.organization import ComplaintCategory, Department
 from app.providers.storage.factory import get_storage_service
+from app.schemas.assignments import AssignmentRequest
 from app.schemas.complaints import (
     AttachmentOut,
     CategoryRef,
@@ -78,6 +81,8 @@ from app.schemas.complaints import (
     StatusHistoryOut,
     StatusUpdateRequest,
 )
+from app.services.assignment_service import assign_automatically, assign_manually
+from app.smart.duplicate_detector import MATCHED_BY, DuplicateDetector
 from app.smart.priority_engine import PriorityEngine
 from app.smart.rule_based_classifier import RuleBasedClassifier
 from app.utils.text import normalize
@@ -478,6 +483,30 @@ def create_complaint(
     db.add(complaint)
     db.flush()  # materialise id + ticket number (DB trigger)
 
+    # Phase 10 — duplicate detection (informational, never blocks creation).
+    # The new complaint is compared against existing *non-terminal* complaints
+    # (same category first, never itself) with token-Jaccard similarity. On a
+    # match it is flagged and grouped under the master incident using the
+    # existing duplicate_groups table; creation proceeds normally either way.
+    match = DuplicateDetector().detect(
+        db,
+        title=complaint.title,
+        description=complaint.description,
+        category_id=complaint.category_id,
+        exclude_complaint_id=complaint.id,
+    )
+    if match.is_duplicate and match.matched_complaint_id is not None:
+        complaint.is_duplicate = True
+        complaint.master_incident_id = match.matched_complaint_id
+        db.add(
+            DuplicateGroup(
+                master_complaint_id=match.matched_complaint_id,
+                member_complaint_id=complaint.id,
+                similarity_score=Decimal(str(match.similarity_score)),
+                matched_by=MATCHED_BY,
+            )
+        )
+
     # Initial append-only status record: from_status=NULL marks creation.
     db.add(
         ComplaintStatusHistory(
@@ -488,17 +517,21 @@ def create_complaint(
             comment="Complaint submitted.",
         )
     )
+    create_values = {
+        "ticket_number": complaint.ticket_number,
+        "title": complaint.title,
+        "department_id": str(department.id),
+        "status": complaint.status.value,
+    }
+    if complaint.is_duplicate:
+        # Phase 10: the audit trail also records the master incident link.
+        create_values["duplicate_of"] = str(complaint.master_incident_id)
     _audit(
         db,
         user_id=current.id,
         action="COMPLAINT.CREATE",
         entity_id=complaint.id,
-        new_values={
-            "ticket_number": complaint.ticket_number,
-            "title": complaint.title,
-            "department_id": str(department.id),
-            "status": complaint.status.value,
-        },
+        new_values=create_values,
         request=request,
     )
     db.commit()
@@ -934,3 +967,57 @@ def upload_attachment(
     db.commit()
     db.refresh(attachment)
     return AttachmentOut.model_validate(attachment)
+
+
+# --- assignment (Phase 9) -----------------------------------------------------
+
+
+@router.post("/{complaint_id}/assign", response_model=ComplaintOut)
+def assign_complaint(
+    complaint_id: uuid.UUID,
+    payload: AssignmentRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    current: User = Depends(require_authenticated_user),
+) -> ComplaintOut:
+    """Assign (or reassign) a complaint — AUTO, MANUAL or REASSIGNED.
+
+    - ``assignee_id`` omitted → **AUTO**: the routing engine picks the
+      category's default department (moving the complaint only if it was filed
+      elsewhere) and the least-busy active staff member of that department is
+      assigned. 409 when the department has no eligible staff.
+    - ``assignee_id`` given → **MANUAL** (or **REASSIGNED** when the complaint
+      already has an assignee). The assignee must be an active STAFF member of
+      the complaint's department — wrong-department staff are rejected with
+      422 and the complaint never moves department on a manual assignment.
+
+    Who may call: the Phase 5 management roles (ADMIN, or STAFF /
+    DEPARTMENT_HEAD of the complaint's department). Every assignment appends
+    an ``assignment_history`` row (type AUTO/MANUAL/REASSIGNED) and an audit
+    log entry; a first assignment also appends a SUBMITTED/CLASSIFIED →
+    ASSIGNED status-history row.
+    """
+    complaint = _get_complaint(db, complaint_id)
+    _ensure_manage(current, complaint)
+
+    if payload.assignee_id is None:
+        assign_automatically(
+            db,
+            complaint,
+            assigned_by=current.id,
+            notes=payload.notes,
+            request=request,
+        )
+    else:
+        assign_manually(
+            db,
+            complaint,
+            assignee_id=payload.assignee_id,
+            assigned_by=current.id,
+            notes=payload.notes,
+            request=request,
+        )
+
+    db.commit()
+    db.refresh(complaint)
+    return _to_out(complaint)

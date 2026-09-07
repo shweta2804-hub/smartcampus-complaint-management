@@ -10,6 +10,7 @@ from app.api.v1 import (
     departments,
     health,
     smart,
+    staff,
     users,
 )
 
@@ -21,5 +22,6 @@ api_router.include_router(departments.router)
 api_router.include_router(categories.router)
 api_router.include_router(complaints.router)
 api_router.include_router(attachments.router)
+api_router.include_router(staff.router)
 api_router.include_router(smart.router)
 api_router.include_router(health.router)

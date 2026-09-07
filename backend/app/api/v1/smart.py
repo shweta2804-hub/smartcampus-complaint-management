@@ -1,20 +1,26 @@
-"""Smart Engine preview endpoints (Phases 7-8).
+"""Smart Engine preview endpoints (Phases 7-10).
 
-POST /smart/classify exposes the Phase 7 classifier and
-POST /smart/priority exposes the Phase 8 priority engine. Both are
+POST /smart/classify exposes the Phase 7 classifier,
+POST /smart/priority exposes the Phase 8 priority engine and
+POST /smart/duplicate exposes the Phase 10 duplicate detector. All are
 available to any authenticated user so results are inspectable from the
-Swagger UI / a dev client. The real integration point is POST /complaints
-(where an explicit user category / priority always wins).
+Swagger UI / a dev client. The real integration points are in POST /complaints
+(where explicit user choices always win and duplicates never block creation).
 """
 
 from __future__ import annotations
 
+import uuid
+
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+from sqlalchemy.orm import Session
 
 from app.api.v1.dependencies import require_authenticated_user
+from app.db.session import get_db
 from app.models.enums import SmartSeverity
 from app.models.identity import User
+from app.smart.duplicate_detector import DuplicateDetector
 from app.smart.priority_engine import PriorityEngine
 from app.smart.rule_based_classifier import (
     RuleBasedClassifier,
@@ -118,4 +124,51 @@ def priority_preview(
         scale_score=result.scale_score,
         urgency_matched=result.urgency_matched,
         explanation=result.explanation,
+    )
+
+
+class DuplicateRequest(BaseModel):
+    """Input contract for the duplicate-detection preview."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    title: str = Field(min_length=1, max_length=200)
+    description: str = Field(min_length=1, max_length=10_000)
+    category_id: uuid.UUID | None = None
+
+    @field_validator("title", "description", mode="before")
+    @classmethod
+    def _strip(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
+
+class DuplicateResponse(BaseModel):
+    """Output of the duplicate preview - mirrors DuplicateMatch."""
+
+    is_duplicate: bool
+    similarity_score: float
+    matched_complaint_id: uuid.UUID | None
+    reason: str
+
+
+@router.post("/duplicate", response_model=DuplicateResponse)
+def duplicate_preview(
+    payload: DuplicateRequest,
+    db: Session = Depends(get_db),
+    current: User = Depends(require_authenticated_user),
+) -> DuplicateResponse:
+    """Preview duplicate analysis for a piece of complaint text (any logged-in
+    user). Nothing is persisted - it only compares against existing
+    non-terminal complaints."""
+    result = DuplicateDetector().detect(
+        db,
+        title=payload.title,
+        description=payload.description,
+        category_id=payload.category_id,
+    )
+    return DuplicateResponse(
+        is_duplicate=result.is_duplicate,
+        similarity_score=result.similarity_score,
+        matched_complaint_id=result.matched_complaint_id,
+        reason=result.reason,
     )
