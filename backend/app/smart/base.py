@@ -1,4 +1,4 @@
-"""Smart Engine interfaces (Phases 7–8).
+"""Smart Engine interfaces (Phases 7–10).
 
 The application depends only on these small ABCs and the dataclasses that
 travel with them. The concrete rule-based implementations live in
@@ -14,7 +14,6 @@ import uuid
 from dataclasses import dataclass, field
 
 from app.models.enums import SmartPriority
-from app.models.enums import SmartSeverity
 
 
 @dataclass(frozen=True)

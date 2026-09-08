@@ -12,8 +12,6 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.schemas.complaints import ComplaintUserRef
-
 
 class AssignmentRequest(BaseModel):
     """POST /complaints/{id}/assign request body.

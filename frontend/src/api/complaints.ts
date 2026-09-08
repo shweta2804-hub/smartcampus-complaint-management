@@ -1,9 +1,12 @@
-// Complaints, Smart Engine and Staff workload API client (Frontend Demo Upgrade).
+// Complaints and staff-workload API client (Frontend Demo Upgrade).
 //
 // Mirrors the backend contracts exactly (schemas/complaints.py,
-// schemas/assignments.py, api/v1/{smart,staff}.py). All calls reuse the
+// schemas/assignments.py, api/v1/{complaints,staff}.py). All calls reuse the
 // Phase 3 token handling in `api/auth.ts` (bearer header + auto refresh).
-// No mock data — every value shown in the UI comes from these endpoints.
+// Smart Engine results (category, priority, duplicate, assignment) arrive
+// embedded in the complaint create/detail responses — the UI never needs the
+// /smart/* preview endpoints. No mock data — every value shown in the UI
+// comes from these endpoints.
 
 import {
   ApiError,
@@ -41,13 +44,6 @@ export type Priority = "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
 export type Severity = "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
 
 /** Statuses that mean the complaint still needs attention. */
-export const OPEN_STATUSES: ComplaintStatus[] = [
-  "SUBMITTED",
-  "CLASSIFIED",
-  "ASSIGNED",
-  "IN_PROGRESS",
-  "ESCALATED",
-];
 
 // --- complaint read/write models ---------------------------------------------
 
@@ -128,35 +124,6 @@ export interface StatusHistoryEntry {
   changed_by_name: string | null;
   comment: string | null;
   created_at: string;
-}
-
-// --- smart engine contracts (api/v1/smart.py) ---------------------------------
-
-export interface ClassifyResponse {
-  category_code: string | null;
-  confidence: number;
-  matched_keywords: string[];
-  issue: string | null;
-  location: string | null;
-  category_name: string | null;
-}
-
-export interface PriorityResponse {
-  priority: string;
-  score: number;
-  severity_score: number;
-  urgency_score: number;
-  category_risk_score: number;
-  scale_score: number;
-  urgency_matched: string[];
-  explanation: string;
-}
-
-export interface DuplicateResponse {
-  is_duplicate: boolean;
-  similarity_score: number;
-  matched_complaint_id: string | null;
-  reason: string;
 }
 
 // --- staff workload (api/v1/staff.py) -----------------------------------------
@@ -268,45 +235,6 @@ export function assignComplaint(
 export function staffWorkload(departmentId?: string): Promise<StaffWorkloadResponse> {
   const query = departmentId ? `?department_id=${departmentId}` : "";
   return requestWithAutoRefresh(`/staff/workload${query}`);
-}
-
-export function previewClassify(title: string, description: string): Promise<ClassifyResponse> {
-  return requestWithAutoRefresh("/smart/classify", {
-    method: "POST",
-    body: JSON.stringify({ title, description }),
-  });
-}
-
-export function previewPriority(
-  title: string,
-  description: string,
-  categoryCode?: string | null,
-  affectedUsersCount = 1,
-): Promise<PriorityResponse> {
-  return requestWithAutoRefresh("/smart/priority", {
-    method: "POST",
-    body: JSON.stringify({
-      title,
-      description,
-      category_code: categoryCode ?? null,
-      affected_users_count: affectedUsersCount,
-    }),
-  });
-}
-
-export function previewDuplicate(
-  title: string,
-  description: string,
-  categoryId?: string | null,
-): Promise<DuplicateResponse> {
-  return requestWithAutoRefresh("/smart/duplicate", {
-    method: "POST",
-    body: JSON.stringify({
-      title,
-      description,
-      category_id: categoryId ?? null,
-    }),
-  });
 }
 
 const ACCESS_KEY = "smartcampus.access_token";

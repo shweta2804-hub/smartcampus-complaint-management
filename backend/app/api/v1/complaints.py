@@ -85,7 +85,6 @@ from app.services.assignment_service import assign_automatically, assign_manuall
 from app.smart.duplicate_detector import MATCHED_BY, DuplicateDetector
 from app.smart.priority_engine import PriorityEngine
 from app.smart.rule_based_classifier import RuleBasedClassifier
-from app.utils.text import normalize
 
 router = APIRouter(prefix="/complaints", tags=["complaints"])
 

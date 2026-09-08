@@ -30,11 +30,7 @@ from app.schemas.complaints import (
     StatusHistoryOut,
     StatusUpdateRequest,
 )
-from app.schemas.departments import (
-    DepartmentCreate,
-    DepartmentOut as _DeptOut,  # richer department payload (Phase 4)
-    DepartmentUpdate,
-)
+from app.schemas.departments import DepartmentCreate, DepartmentUpdate
 from app.schemas.users import UserCreate, UserUpdate, to_user_out
 
 __all__ = [
