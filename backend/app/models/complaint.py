@@ -108,6 +108,9 @@ class Complaint(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     resolved_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    escalated_count: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
     feedback_rating: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
 
     __table_args__ = (

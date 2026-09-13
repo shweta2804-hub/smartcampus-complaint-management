@@ -1,6 +1,6 @@
 """Complaint-management endpoints (Phase 5).
 
-Implements the complaint lifecycle on the Phase 2 schema — no new tables, no
+Implements the complaint lifecycle on the Phase 2 schema â€” no new tables, no
 construction of protected fields, no Smart Engine logic (classification,
 priority, routing, assignment, duplicates, SLA all belong to later phases and
 are absent here).
@@ -13,7 +13,7 @@ Design notes
   score/assignee/SLA fields at creation.
 - **Object-level authorization (IDOR):** every read and mutation re-checks the
   complaint against the requester's role + department + ownership. Fetching a
-  complaint someone may not see returns 403 — never the data.
+  complaint someone may not see returns 403 â€” never the data.
 - **Status flow:** the DB enum is the controlled vocabulary; only
   STAFF/DEPARTMENT_HEAD/ADMIN may transition status. Every transition appends a
   ``complaint_status_history`` row (from, to, actor, comment) and is audited.
@@ -48,6 +48,8 @@ from fastapi import (
 )
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
+
+from app.services.sla_service import apply_sla_to_complaint
 
 from app.api.v1.dependencies import require_authenticated_user
 from app.core import permissions
@@ -100,7 +102,7 @@ MANAGEMENT_ROLES: frozenset[str] = frozenset(
 )
 
 def _now() -> datetime:
-    """Current UTC time — captured once per request by callers.
+    """Current UTC time â€” captured once per request by callers.
 
     ``resolved_at`` must reflect the moment the request actually ran, so each
     handler calls :func:`_now` at the top and reuses that single value for all
@@ -320,7 +322,7 @@ def _audit(
 
 
 # Allowed attachment types: extension -> canonical media type. The extension
-# allowlist is the primary gate (ARCHITECTURE.md §8); the media type declared
+# allowlist is the primary gate (ARCHITECTURE.md Â§8); the media type declared
 # by the client and the file's magic bytes must also agree with it.
 ALLOWED_ATTACHMENT_TYPES: dict[str, str] = {
     ".jpg": "image/jpeg",
@@ -411,7 +413,7 @@ def create_complaint(
     _validate_category(db, payload.category_id)
     department = _validate_department(db, payload.department_id)
 
-    # Phase 7 — automatic classification only fills gaps. When the reporter
+    # Phase 7 â€” automatic classification only fills gaps. When the reporter
     # explicitly chose a category (payload.category_id), that choice always
     # wins; the classifier may still suggest issue/location if left blank. When
     # no category was chosen, the classifier picks one from keyword votes.
@@ -430,14 +432,14 @@ def create_complaint(
             )
             if category is not None:
                 category_id = category.id
-        # Only fill fields the reporter left empty — never overwrite a manual
+        # Only fill fields the reporter left empty â€” never overwrite a manual
         # value that was provided alongside an explicit category.
         if issue is None and classification is not None:
             issue = classification.issue
         if location is None and classification is not None:
             location = classification.location
 
-    # Phase 8 — priority calculation (gap-filling only). When the reporter
+    # Phase 8 â€” priority calculation (gap-filling only). When the reporter
     # explicitly set a priority (payload.priority in model_fields_set), that
     # choice always wins. Otherwise the rule-based engine scores the complaint
     # from severity + urgency keywords + category risk + scale.
@@ -445,7 +447,7 @@ def create_complaint(
     priority_score = None
     priority_elements = None
     if "priority" not in payload.model_fields_set:
-        # Resolve category_code for category-risk scoring — reuse the Phase 7
+        # Resolve category_code for category-risk scoring â€” reuse the Phase 7
         # classification result when available, or look up the explicit one.
         category_code: str | None = None
         if classification is not None and classification.category_code is not None:
@@ -482,7 +484,10 @@ def create_complaint(
     db.add(complaint)
     db.flush()  # materialise id + ticket number (DB trigger)
 
-    # Phase 10 — duplicate detection (informational, never blocks creation).
+    # Phase 11 - stamp the SLA rule + due date once category + priority are known.
+    apply_sla_to_complaint(db, complaint)
+
+    # Phase 10 â€” duplicate detection (informational, never blocks creation).
     # The new complaint is compared against existing *non-terminal* complaints
     # (same category first, never itself) with token-Jaccard similarity. On a
     # match it is flagged and grouped under the master incident using the
@@ -555,7 +560,7 @@ def list_complaints(
 ) -> ComplaintListResponse:
     """List complaints (RBAC-scoped) with filters + pagination.
 
-    Filters are SQL-side on the already permission-scoped query — the full
+    Filters are SQL-side on the already permission-scoped query â€” the full
     complaints table is never loaded into Python.
     """
     stmt = (
@@ -742,7 +747,7 @@ def resolve_complaint(
     db: Session = Depends(get_db),
     current: User = Depends(require_authenticated_user),
 ) -> ComplaintOut:
-    """Resolve a complaint the requester may manage (→ RESOLVED + history)."""
+    """Resolve a complaint the requester may manage (â†’ RESOLVED + history)."""
     comment = payload.comment if payload is not None else None
 
     complaint = _get_complaint(db, complaint_id)
@@ -791,7 +796,7 @@ def add_comment(
 ) -> CommentOut:
     """Add a comment to an accessible complaint.
 
-    Internal (staff-only) comments require a management role — regular reporters
+    Internal (staff-only) comments require a management role â€” regular reporters
     can never write internal notes.
     """
     complaint = _get_complaint(db, complaint_id)
@@ -906,10 +911,10 @@ def upload_attachment(
 ) -> AttachmentOut:
     """Attach a file to a complaint the requester may view (Phase 6).
 
-    Only metadata is persisted in ``complaint_attachments`` — the binary goes
+    Only metadata is persisted in ``complaint_attachments`` â€” the binary goes
     to the configured :class:`StorageService`. The file is validated before
     anything is written: extension allowlist, declared media type, magic-byte
-    sniff and a size cap. Duplicate content on the same complaint → 409.
+    sniff and a size cap. Duplicate content on the same complaint â†’ 409.
     """
     complaint = _get_complaint(db, complaint_id)
     _ensure_view(current, complaint)
@@ -979,21 +984,21 @@ def assign_complaint(
     db: Session = Depends(get_db),
     current: User = Depends(require_authenticated_user),
 ) -> ComplaintOut:
-    """Assign (or reassign) a complaint — AUTO, MANUAL or REASSIGNED.
+    """Assign (or reassign) a complaint â€” AUTO, MANUAL or REASSIGNED.
 
-    - ``assignee_id`` omitted → **AUTO**: the routing engine picks the
+    - ``assignee_id`` omitted â†’ **AUTO**: the routing engine picks the
       category's default department (moving the complaint only if it was filed
       elsewhere) and the least-busy active staff member of that department is
       assigned. 409 when the department has no eligible staff.
-    - ``assignee_id`` given → **MANUAL** (or **REASSIGNED** when the complaint
+    - ``assignee_id`` given â†’ **MANUAL** (or **REASSIGNED** when the complaint
       already has an assignee). The assignee must be an active STAFF member of
-      the complaint's department — wrong-department staff are rejected with
+      the complaint's department â€” wrong-department staff are rejected with
       422 and the complaint never moves department on a manual assignment.
 
     Who may call: the Phase 5 management roles (ADMIN, or STAFF /
     DEPARTMENT_HEAD of the complaint's department). Every assignment appends
     an ``assignment_history`` row (type AUTO/MANUAL/REASSIGNED) and an audit
-    log entry; a first assignment also appends a SUBMITTED/CLASSIFIED →
+    log entry; a first assignment also appends a SUBMITTED/CLASSIFIED â†’
     ASSIGNED status-history row.
     """
     complaint = _get_complaint(db, complaint_id)
