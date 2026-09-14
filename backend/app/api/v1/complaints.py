@@ -84,6 +84,12 @@ from app.schemas.complaints import (
     StatusUpdateRequest,
 )
 from app.services.assignment_service import assign_automatically, assign_manually
+from app.services.notification_service import (
+    notify_assigned,
+    notify_comment_added,
+    notify_complaint_created,
+    notify_status_changed,
+)
 from app.smart.duplicate_detector import MATCHED_BY, DuplicateDetector
 from app.smart.priority_engine import PriorityEngine
 from app.smart.rule_based_classifier import RuleBasedClassifier
@@ -538,6 +544,8 @@ def create_complaint(
         new_values=create_values,
         request=request,
     )
+    # Phase 13 — notify the department staff (IN_APP rows, same transaction).
+    notify_complaint_created(db, complaint, reporter=current)
     db.commit()
     db.refresh(complaint)
     return _to_out(complaint)
@@ -734,6 +742,8 @@ def update_status(
         new_values={"status": payload.status.value},
         request=request,
     )
+    # Phase 13 — reporter (+assignee) learn about the move; reporter gets EMAIL.
+    notify_status_changed(db, complaint, actor=current, new_status=payload.status.value)
     db.commit()
     db.refresh(complaint)
     return _to_out(complaint)
@@ -783,6 +793,8 @@ def resolve_complaint(
         new_values={"status": SmartStatus.RESOLVED.value},
         request=request,
     )
+    # Phase 13 — the reporter learns the complaint is resolved (+ EMAIL job).
+    notify_status_changed(db, complaint, actor=current, new_status="RESOLVED")
     db.commit()
     db.refresh(complaint)
     return _to_out(complaint)
@@ -822,6 +834,10 @@ def add_comment(
         entity_id=complaint.id,
         new_values={"comment_id": str(comment.id), "internal": comment.is_internal},
         request=request,
+    )
+    # Phase 13 — cross-notify reporter <-> assignee on visible comments.
+    notify_comment_added(
+        db, complaint, actor=current, is_internal=comment.is_internal
     )
     db.commit()
     return CommentOut(
@@ -1021,6 +1037,11 @@ def assign_complaint(
             notes=payload.notes,
             request=request,
         )
+
+    # Phase 13 — the new assignee learns about the assignment.
+    assignee = db.get(User, complaint.assigned_to) if complaint.assigned_to else None
+    if assignee is not None:
+        notify_assigned(db, complaint, assignee=assignee, actor=current)
 
     db.commit()
     db.refresh(complaint)

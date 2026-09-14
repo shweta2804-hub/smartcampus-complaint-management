@@ -461,6 +461,10 @@ def escalate_complaint(
         },
         request=request,
     )
+    # Phase 13 — reporter + escalation target learn about the escalation.
+    from app.services.notification_service import notify_escalated
+
+    notify_escalated(db, complaint, target_user=target_user)
     db.flush()
     return EscalationResult(
         complaint_id=complaint.id,
