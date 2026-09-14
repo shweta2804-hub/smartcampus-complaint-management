@@ -7,6 +7,7 @@ from app.api.v1 import (
     auth,
     categories,
     complaints,
+    dashboard,
     departments,
     health,
     notifications,
@@ -30,4 +31,5 @@ api_router.include_router(slas.sla_rules_router)
 api_router.include_router(slas.complaint_sla_router)
 api_router.include_router(smart.router)
 api_router.include_router(health.router)
+api_router.include_router(dashboard.router)
 
