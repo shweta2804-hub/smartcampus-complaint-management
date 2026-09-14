@@ -3,7 +3,9 @@
 from fastapi import APIRouter
 
 from app.api.v1 import (
+    analytics,
     attachments,
+    audit,
     auth,
     categories,
     complaints,
@@ -32,4 +34,6 @@ api_router.include_router(slas.complaint_sla_router)
 api_router.include_router(smart.router)
 api_router.include_router(health.router)
 api_router.include_router(dashboard.router)
+api_router.include_router(analytics.router)
+api_router.include_router(audit.router)
 

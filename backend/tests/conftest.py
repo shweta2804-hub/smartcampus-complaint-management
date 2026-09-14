@@ -11,6 +11,18 @@ The session-scoped ``db_test_url`` fixture:
 
 from __future__ import annotations
 
+# --- Redis test isolation ---------------------------------------------------
+# The Docker stack (api + worker, see docker-compose.yml) consumes Redis
+# logical DB 0 (REDIS_URL=redis://redis:6379/0). The queue/worker/notification
+# tests must stay hermetic while a live stack is running, so the *test
+# process* points at logical DB 15 instead. pydantic-settings reads REDIS_URL
+# once, when app.core.config is first imported — and conftest loads before any
+# test module — so setting it here isolates every test from the containers.
+# setdefault still honours an explicit REDIS_URL from the caller's shell.
+import os
+
+os.environ.setdefault("REDIS_URL", "redis://localhost:6379/15")
+
 import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session

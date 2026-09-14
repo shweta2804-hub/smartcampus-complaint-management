@@ -10,6 +10,8 @@ export type PageKey =
   | "my-complaints"
   | "complaint"
   | "staff"
+  | "analytics"
+  | "audit"
   | "reference"
   | "notifications"
   | "profile"
@@ -27,6 +29,8 @@ const NAV: NavItem[] = [
   { key: "submit", label: "Submit Complaint" },
   { key: "my-complaints", label: "My Complaints" },
   { key: "staff", label: "Staff Console", roles: ["STAFF", "PBL_COORDINATOR", "ADMIN"] },
+  { key: "analytics", label: "Analytics" },
+  { key: "audit", label: "Audit Trail", roles: ["STAFF", "DEPARTMENT_HEAD", "PBL_COORDINATOR", "ADMIN"] },
   { key: "reference", label: "Manage Data", roles: ["ADMIN"] },
   { key: "notifications", label: "Notifications" },
   { key: "profile", label: "Profile" },

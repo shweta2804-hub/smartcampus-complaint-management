@@ -8,7 +8,10 @@
 import { useState } from "react";
 
 import { useAuth } from "./auth/AuthContext";
+import { Analytics } from "./components/Analytics";
+import { AuditHistory } from "./components/AuditHistory";
 import { ComplaintDetails } from "./components/ComplaintDetails";
+import { Dashboard } from "./components/Dashboard";
 import { Layout, type PageKey } from "./components/Layout";
 import { LoginPage } from "./components/LoginPage";
 import { MyComplaints } from "./components/MyComplaints";
@@ -18,8 +21,6 @@ import { StaffDashboard } from "./components/StaffDashboard";
 import { StudentDashboard } from "./components/StudentDashboard";
 import { SubmitComplaint } from "./components/SubmitComplaint";
 import { Loading } from "./components/ui";
-
-const STAFF_ROLES = ["STAFF", "PBL_COORDINATOR", "ADMIN"];
 
 function LoadingScreen() {
   return (
@@ -37,11 +38,8 @@ function LoadingScreen() {
 }
 
 function AppShell() {
-  const { user } = useAuth();
   const [page, setPage] = useState<PageKey>("dashboard");
   const [selectedComplaintId, setSelectedComplaintId] = useState<string | null>(null);
-
-  const isStaff = STAFF_ROLES.includes(user?.role.code ?? "");
 
   function navigate(next: PageKey) {
     if (next !== "complaint") setSelectedComplaintId(null);
@@ -56,11 +54,9 @@ function AppShell() {
   let content: React.ReactNode;
   switch (page) {
     case "dashboard":
-      content = isStaff ? (
-        <StaffDashboard onOpenComplaint={(c) => openComplaint(c.id)} />
-      ) : (
-        <StudentDashboard onNavigate={navigate} onOpenComplaint={(c) => openComplaint(c.id)} />
-      );
+      // Phase 14: one role-aware dashboard — the component selects
+      // /dashboard/student, /dashboard/staff or /dashboard/admin by role.
+      content = <Dashboard onOpenComplaint={openComplaint} />;
       break;
     case "submit":
       content = <SubmitComplaint onNavigate={navigate} />;
@@ -79,6 +75,12 @@ function AppShell() {
       break;
     case "staff":
       content = <StaffDashboard onOpenComplaint={(c) => openComplaint(c.id)} />;
+      break;
+    case "analytics":
+      content = <Analytics />;
+      break;
+    case "audit":
+      content = <AuditHistory />;
       break;
     case "reference":
       content = <ReferenceDataSection />;
