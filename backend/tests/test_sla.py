@@ -442,6 +442,11 @@ class TestEscalationService:
         )
         seeded_db.add(complaint)
         seeded_db.flush()
+        # Stamp the complaint with its matched rule (category+priority) so the
+        # sweep actually considers it; the 99 h escalation window keeps it
+        # not-due at sweep time.
+        apply_sla_to_complaint(seeded_db, complaint)
+        seeded_db.flush()
 
         actor = make_fast_user(seeded_db, email='sla.passskip.actor@test.com', role_code='ADMIN')
         results = run_escalation_pass(seeded_db, actor=actor, request=None)
@@ -465,7 +470,10 @@ class TestEscalationApi:
         actor = make_fast_user(seeded_db, email='sla.escapi.actor@example.com', role_code='DEPARTMENT_HEAD',
                                department_code='IT_PORTAL')
         token = user_token(seeded_db, actor)
-        now = complaint.created_at + timedelta(minutes=5)
+        # The endpoint evaluates the escalation window against real wall-clock
+        # time, so backdate the complaint to before the 0.01 h (36 s) window.
+        complaint.created_at = datetime.now(UTC) - timedelta(minutes=5)
+        seeded_db.flush()
 
         response = client.post(
             f'/api/v1/complaints/{complaint.id}/escalate',

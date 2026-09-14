@@ -1,5 +1,7 @@
-"""Background worker package.
+"""Background worker package (Phase 12).
 
-Phase 1: a heartbeat placeholder that validates the separate worker process.
-Phases 12-13 replace the loop with QueueService consumption and the SLA watchdog.
+Redis queue consumer that dispatches jobs (SLA escalation sweep, health ping)
+to handlers in :mod:`app.worker.jobs`. Run as::
+
+    python -m app.worker.worker
 """

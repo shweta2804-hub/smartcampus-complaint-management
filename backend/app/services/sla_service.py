@@ -461,6 +461,7 @@ def escalate_complaint(
         },
         request=request,
     )
+    db.flush()
     return EscalationResult(
         complaint_id=complaint.id,
         escalated=True,

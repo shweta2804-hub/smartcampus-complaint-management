@@ -31,9 +31,11 @@ class Settings(BaseSettings):
         "postgresql+psycopg://smartcampus:smartcampus@localhost:5432/smartcampus"
     )
 
-    # --- Queue ---
+    # --- Queue (Phase 12) ---
     redis_url: str = "redis://localhost:6379/0"
     queue_provider: str = "redis"  # redis (Semester 1) | sqs (Semester 2)
+    worker_max_attempts: int = 3
+    worker_poll_interval_seconds: int = 5
 
     # --- Object storage (Phase 6) ---
     storage_provider: str = "local"  # local (development) | s3 (cloud)

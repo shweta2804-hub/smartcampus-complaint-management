@@ -49,6 +49,10 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+    ports:
+      # Host access for local dev (pytest, redis-cli). Override with
+      # REDIS_PORT=6380 if your machine already listens on 6379.
+      - "${REDIS_PORT:-6379}:6379"
     restart: unless-stopped
 
   # FastAPI backend (API process). Runs schema migrations before serving.
