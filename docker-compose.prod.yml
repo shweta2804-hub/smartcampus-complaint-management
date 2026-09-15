@@ -1,0 +1,56 @@
+# docker-compose.prod.yml — production overrides (Phase 16).
+#
+# Usage:
+#   cp .env.production.example .env   # fill in real secrets first
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+#
+# Differences from the development stack:
+#   * No secrets have defaults — the compose run fails fast if a real
+#     JWT/DB/MinIO secret is missing (`${VAR:?message}` syntax).
+#   * PostgreSQL, Redis and MinIO publish NO host ports; they are reachable
+#     only on the internal Docker network.
+#   * Only the two user-facing surfaces are published, loopback-only.
+#   * Demo seeding and development defaults are forced off.
+#   * APP_ENV=production so the app skips development conveniences.
+
+services:
+  db:
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env (production requires a real secret)}
+    ports: !override []
+
+  redis:
+    ports: !override []
+
+  migrate:
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-smartcampus}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-smartcampus}
+
+  api:
+    environment:
+      APP_ENV: production
+      # A real secret is mandatory in production — no dev fallback here.
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?set JWT_SECRET_KEY in .env (production requires a real secret)}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      SEED_DEMO_USERS: "false"
+      SEED_DEMO_PASSWORD: ${SEED_DEMO_PASSWORD:-}
+    ports: !override
+      # Loopback-only: reachable from the host machine, not the network.
+      - "127.0.0.1:8000:8000"
+
+  worker:
+    environment:
+      APP_ENV: production
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?set JWT_SECRET_KEY in .env (production requires a real secret)}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      SEED_DEMO_USERS: "false"
+
+  minio:
+    environment:
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD in .env (production requires a real secret)}
+    ports: !override []
+
+  frontend:
+    ports: !override
+      # Loopback-only in front of the loopback-only API.
+      - "127.0.0.1:5173:8080"

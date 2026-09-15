@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import logging
 import os
+import signal
 import time
 
 from sqlalchemy.orm import Session
@@ -26,6 +27,16 @@ logging.basicConfig(
     format="%(asctime)s %(levelname)s %(name)s %(message)s",
 )
 logger = logging.getLogger("smartcampus.worker")
+
+# Phase 16: SIGTERM/SIGINT flip this flag so `docker stop` finishes the
+# in-flight job before exiting instead of killing the worker mid-job.
+_running = True
+
+
+def _request_shutdown(signum: int, _frame: object) -> None:
+    global _running
+    _running = False
+    logger.info("signal %s received — finishing current job, then stopping", signum)
 
 
 def _run_job(queue, job: dict) -> None:
@@ -58,14 +69,21 @@ def main() -> None:
         raise SystemExit(1)
     logger.info("connected to Redis; polling for jobs")
     poll = max(1, settings.worker_poll_interval_seconds)
-    try:
-        while True:
+    signal.signal(signal.SIGTERM, _request_shutdown)
+    signal.signal(signal.SIGINT, _request_shutdown)
+    while _running:
+        try:
             job = queue.dequeue(timeout=poll)
-            if job is None:
-                continue
-            _run_job(queue, job)
-    except KeyboardInterrupt:
-        logger.info("%s stopped", service)
+        except Exception:
+            # Transient Redis/queue blip: back off and retry instead of
+            # crash-looping the container (Phase 16 reliability).
+            logger.exception("queue error — retrying in %ss", poll)
+            time.sleep(poll)
+            continue
+        if job is None:
+            continue
+        _run_job(queue, job)
+    logger.info("%s stopped", service)
 
 
 if __name__ == "__main__":

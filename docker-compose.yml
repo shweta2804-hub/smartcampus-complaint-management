@@ -2,8 +2,8 @@ name: smartcampus
 
 # SmartCampus local development / Semester-1 deployment stack.
 #
-# Phase 2 = database layer. The API runs `alembic upgrade head` on startup so a
-# clean clone is migrated automatically (idempotent on re-runs). The Postgres
+# Phase 2 = database layer. A one-shot `migrate` service runs
+# `alembic upgrade head` (idempotent) before api/worker start; the Postgres
 # port is published to the host for local tooling (pytest, Alembic CLI).
 #
 # Host URLs (docker compose up --build):
@@ -55,12 +55,29 @@ services:
       - "${REDIS_PORT:-6379}:6379"
     restart: unless-stopped
 
-  # FastAPI backend (API process). Runs schema migrations before serving.
+  # One-shot schema migration (Phase 16). Runs `alembic upgrade head` and
+  # exits; api/worker wait for `service_completed_successfully` so they never
+  # race each other on startup migrations.
+  migrate:
+    build:
+      context: ./backend
+    container_name: smartcampus-migrate
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-smartcampus}:${POSTGRES_PASSWORD:-smartcampus}@db:5432/${POSTGRES_DB:-smartcampus}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  # FastAPI backend (API process).
   api:
     build:
       context: ./backend
     container_name: smartcampus-api
-    command: ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+    # Migrations are owned by the one-shot `migrate` service; this container
+    # only serves traffic.
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
     environment:
       APP_ENV: ${APP_ENV:-development}
       API_V1_PREFIX: ${API_V1_PREFIX:-/api/v1}
@@ -88,14 +105,22 @@ services:
     ports:
       - "8000:8000"
     depends_on:
+      migrate:
+        condition: service_completed_successfully
       db:
         condition: service_healthy
       redis:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c 'import urllib.request as u; u.urlopen(\"http://localhost:8000/health\", timeout=3)'"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
     restart: unless-stopped
 
-  # Background worker — separate process, same image. Phase 1: heartbeat loop only;
-  # queue consumption + SLA watchdog arrive in Phase 12.
+  # Background worker — separate process, same image. Consumes the Redis queue
+  # (Phase 12): notification delivery + the SLA escalation sweep.
   worker:
     build:
       context: ./backend
@@ -116,16 +141,30 @@ services:
       STORAGE_ACCESS_KEY: ${STORAGE_ACCESS_KEY:-}
       STORAGE_SECRET_KEY: ${STORAGE_SECRET_KEY:-}
       WORKER_HEARTBEAT_SECONDS: ${WORKER_HEARTBEAT_SECONDS:-10}
+      # Phase 13 email delivery runs inside the worker.
+      EMAIL_PROVIDER: ${EMAIL_PROVIDER:-console}
       # Same JWT settings as api so both processes validate identically.
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:-dev-only-insecure-secret-do-not-use-in-production}
       JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
       ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-30}
       REFRESH_TOKEN_EXPIRE_DAYS: ${REFRESH_TOKEN_EXPIRE_DAYS:-7}
     depends_on:
+      migrate:
+        condition: service_completed_successfully
       db:
         condition: service_healthy
       redis:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c 'import os, redis; redis.Redis.from_url(os.environ[\"REDIS_URL\"]).ping()'"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    # Phase 16: the worker blocks in BRPOP for up to worker_poll_interval_seconds
+    # and may be mid-job when stopped. Docker's default 10s stop timeout could
+    # SIGKILL it mid-job; this grace period lets the SIGTERM handler finish.
+    stop_grace_period: 30s
     restart: unless-stopped
 
   # S3-compatible object storage for the `s3` provider (Phase 6). Runs only in
@@ -146,6 +185,12 @@ services:
       - "${MINIO_CONSOLE_PORT:-9001}:9001"
     volumes:
       - minio_data:/data
+    healthcheck:
+      # `mc ready local` is MinIO's documented compose healthcheck.
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
     profiles: ["storage"]
     restart: unless-stopped
 
@@ -154,10 +199,18 @@ services:
     build:
       context: ./frontend
     container_name: smartcampus-frontend
+    # nginx-unprivileged listens on 8080 inside the container (Phase 16);
+    # the public URL stays http://localhost:5173.
     ports:
-      - "5173:80"
+      - "5173:8080"
     depends_on:
       - api
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O- http://127.0.0.1:8080/ >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
     restart: unless-stopped
 
 volumes:
