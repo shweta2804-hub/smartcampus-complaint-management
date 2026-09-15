@@ -15,6 +15,9 @@ Design notes
   user's sessions are revoked. Foreign/unknown/already-revoked tokens always
   get the same silent ``200`` — nothing about validity or ownership leaks.
 - Outstanding access tokens simply expire within ACCESS_TOKEN_EXPIRE_MINUTES.
+- The credential endpoints (register/login/refresh) are rate limited per client
+  IP (Phase 19, ``core/rate_limit.py`` — see ``AUTH_RATE_LIMIT_PER_MINUTE``),
+  so a password cannot be brute-forced by flooding the API.
 """
 
 from __future__ import annotations
@@ -26,6 +29,7 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.api.v1.dependencies import get_current_user, get_optional_current_user
+from app.core.rate_limit import rate_limit_credentials
 from app.core import permissions
 from app.core.config import settings
 from app.core.security import (
@@ -81,7 +85,12 @@ def _token_response(access_token: str, refresh_raw: str) -> TokenResponse:
 # --- endpoints ---------------------------------------------------------------
 
 
-@router.post("/register", response_model=UserOut, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/register",
+    response_model=UserOut,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(rate_limit_credentials)],
+)
 def register(payload: RegisterRequest, db: Session = Depends(get_db)) -> UserOut:
     """Public self-service registration (STUDENT / FACULTY only).
 
@@ -130,7 +139,11 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)) -> UserOut
     return to_user_out(user)
 
 
-@router.post("/login", response_model=TokenResponse)
+@router.post(
+    "/login",
+    response_model=TokenResponse,
+    dependencies=[Depends(rate_limit_credentials)],
+)
 def login(payload: LoginRequest, db: Session = Depends(get_db)) -> TokenResponse:
     """Verify credentials, check account status, issue access + refresh tokens."""
     user = db.scalar(select(User).where(User.email == payload.email.lower()))
@@ -157,7 +170,11 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> TokenResponse
     return _token_response(access_token, refresh_raw)
 
 
-@router.post("/refresh", response_model=TokenResponse)
+@router.post(
+    "/refresh",
+    response_model=TokenResponse,
+    dependencies=[Depends(rate_limit_credentials)],
+)
 def refresh(payload: RefreshRequest, db: Session = Depends(get_db)) -> TokenResponse:
     """Exchange a valid refresh token for a fresh pair (old one is revoked)."""
     record = db.scalar(

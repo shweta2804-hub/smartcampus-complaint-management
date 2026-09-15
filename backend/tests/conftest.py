@@ -23,6 +23,13 @@ import os
 
 os.environ.setdefault("REDIS_URL", "redis://localhost:6379/15")
 
+# --- Rate-limit isolation ---------------------------------------------------
+# The suite makes many credential calls from one TestClient address, so the
+# register/login/refresh limiter would throttle the tests themselves. It is
+# switched off here (0 = disabled) and turned back on explicitly by
+# tests/test_security_hardening.py, which verifies the 429 behaviour.
+os.environ.setdefault("AUTH_RATE_LIMIT_PER_MINUTE", "0")
+
 import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session

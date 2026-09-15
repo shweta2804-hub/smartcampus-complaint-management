@@ -58,6 +58,15 @@ class Settings(BaseSettings):
     # --- Security / CORS ---
     cors_origins: str = "http://localhost:5173"
 
+    # --- Security hardening (Phase 19) ---
+    # Adds nosniff / DENY / referrer / permissions headers to every response
+    # (plus HSTS + CSP when APP_ENV=production — see core/security_headers.py).
+    security_headers_enabled: bool = True
+    # Sliding-window limit for the credential endpoints (login/register/refresh)
+    # per client IP and per minute. 0 disables the limiter (the test suite sets
+    # 0 so a fast run cannot throttle itself).
+    auth_rate_limit_per_minute: int = 60
+
     # --- Authentication / JWT (Phase 3) ---
     jwt_secret_key: str = INSECURE_DEV_JWT_SECRET
     jwt_algorithm: str = "HS256"
@@ -78,6 +87,31 @@ class Settings(BaseSettings):
                 "APP_ENV=production (the development default is not allowed)."
             )
         return self
+
+    @model_validator(mode="after")
+    def _refuse_wildcard_cors_origin(self) -> "Settings":
+        """A wildcard CORS origin must never ship (Phase 19).
+
+        The API answers with ``Access-Control-Allow-Credentials: true``, so a
+        ``*`` origin would let *any* website call the API with the visitor's
+        credentials. Explicit origins only.
+        """
+        if "*" in self.cors_origins_list:
+            raise ValueError(
+                "CORS_ORIGINS must list explicit origins (e.g. "
+                "https://complaints.example.edu); '*' is not allowed because "
+                "the API allows credentialed requests."
+            )
+        return self
+
+    @property
+    def api_docs_enabled(self) -> bool:
+        """Interactive docs + OpenAPI schema are development-only (Phase 19).
+
+        Production hides them so the full API surface is not published to
+        anonymous callers; the endpoints themselves are unaffected.
+        """
+        return self.app_env != "production"
 
     @property
     def cors_origins_list(self) -> list[str]:

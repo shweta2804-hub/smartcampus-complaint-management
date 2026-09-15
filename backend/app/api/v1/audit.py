@@ -17,7 +17,6 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy import String, and_, cast, func, or_, select, true
 from sqlalchemy.orm import Session, selectinload
 
-from app.api.v1.complaints import _apply_rbac_scope
 from app.api.v1.dependencies import require_authenticated_user
 from app.core import permissions
 from app.db.session import get_db

@@ -1,0 +1,19 @@
+# Ruff configuration (Phase 19). CI runs: `ruff check app` from backend/.
+line-length = 100
+target-version = "py312"
+
+[lint]
+# A deliberately narrow but always-meaningful gate:
+#   E9 -> syntax/IO errors (broken code)
+#   F  -> pyflakes (undefined names, unused imports/variables)
+# Style rules are intentionally left out — this gate must stay green so a real
+# defect (like an undefined name) can never hide behind formatting noise.
+select = ["E9", "F"]
+
+[lint.per-file-ignores]
+# SQLAlchemy 2.0 relationship annotations reference other models as bare names
+# (`Mapped[User | None] = relationship(...)`). With `from __future__ import
+# annotations` those annotations are never evaluated — SQLAlchemy resolves the
+# names at mapper-configuration time — so F821 here is a false positive, not a
+# missing import.
+"app/models/*.py" = ["F821"]
