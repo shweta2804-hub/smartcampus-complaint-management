@@ -99,7 +99,9 @@ def list_audit(
                 actor_name=row.actor.full_name if row.actor is not None else None,
                 old_values=row.old_values,
                 new_values=row.new_values,
-                ip_address=row.ip_address,
+                # PostgreSQL INET round-trips as ipaddress.IPv4Address/IPv6Address
+                # (psycopg); the API contract is a string. Coerce on the way out.
+                ip_address=str(row.ip_address) if row.ip_address is not None else None,
                 user_agent=row.user_agent,
                 created_at=row.created_at,
             )
