@@ -8,6 +8,7 @@ import {
   assignComplaint,
   downloadAttachment,
   getComplaint,
+  getComplaintSla,
   listComments,
   listStatusHistory,
   resolveComplaint,
@@ -16,13 +17,28 @@ import {
   uploadAttachment,
   type Comment,
   type Complaint,
+  type SlaEvaluation,
   type StaffWorkloadRow,
   type StatusHistoryEntry,
 } from "../api/complaints";
 import { useAuth } from "../auth/AuthContext";
-import { Alert, Loading, formatDateTime, priorityBadge, statusBadge } from "./ui";
+import {
+  Alert,
+  Loading,
+  formatDateTime,
+  priorityBadge,
+  slaStateBadgeClass,
+  statusBadge,
+  type SlaState,
+} from "./ui";
 
-const STAFF_ROLES = ["STAFF", "PBL_COORDINATOR", "ADMIN"];
+// Roles allowed to run complaint management actions (internal comments,
+// assignment, status changes, resolve). This mirrors the backend management
+// set `MANAGEMENT_ROLES` / `_can_manage_complaint` in
+// backend/app/api/v1/complaints.py — ADMIN, STAFF and DEPARTMENT_HEAD.
+// The server still enforces it and additionally scopes STAFF/DEPARTMENT_HEAD
+// to their own department. PBL_COORDINATOR is NOT a management role.
+const STAFF_ROLES = ["STAFF", "DEPARTMENT_HEAD", "ADMIN"];
 
 export function ComplaintDetails({
   complaintId,
@@ -33,6 +49,7 @@ export function ComplaintDetails({
 }): ReactNode {
   const { user } = useAuth();
   const [complaint, setComplaint] = useState<Complaint | null>(null);
+  const [sla, setSla] = useState<SlaEvaluation | null>(null);
   const [history, setHistory] = useState<StatusHistoryEntry[]>([]);
   const [comments, setComments] = useState<Comment[]>([]);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
@@ -44,12 +61,16 @@ export function ComplaintDetails({
   const isStaff = STAFF_ROLES.includes(user?.role.code ?? "");
 
   const reload = useCallback(async () => {
-    const [fresh, entries, notes] = await Promise.all([
+    const [fresh, entries, notes, slaEvaluation] = await Promise.all([
       getComplaint(complaintId),
       listStatusHistory(complaintId),
       listComments(complaintId),
+      // SLA state is informational; a failed evaluation must not hide the
+      // complaint itself, so it is fetched non-fatally.
+      getComplaintSla(complaintId).catch(() => null),
     ]);
     setComplaint(fresh);
+    setSla(slaEvaluation);
     setHistory(entries);
     setComments(notes);
   }, [complaintId]);
@@ -109,6 +130,11 @@ export function ComplaintDetails({
           {statusBadge(complaint.status)}
           {priorityBadge(complaint.priority)}
           {complaint.is_duplicate ? <span className="badge st-escalated">DUPLICATE</span> : undefined}
+          {sla ? (
+            <span className={`badge ${slaStateBadgeClass(sla.state as SlaState)}`}>
+              SLA {sla.state.replace("_", " ").toLowerCase()}
+            </span>
+          ) : undefined}
         </div>
       </div>
 
@@ -158,6 +184,17 @@ export function ComplaintDetails({
               <div>
                 <dt>Resolved</dt>
                 <dd>{formatDateTime(complaint.resolved_at)}</dd>
+              </div>
+            ) : undefined}
+            {sla ? (
+              <div>
+                <dt>SLA</dt>
+                <dd>
+                  {sla.sla_due_at ? formatDateTime(sla.sla_due_at) : "No SLA rule"}
+                  {sla.escalated_count > 0 ? (
+                    <span className="badge st-escalated">escalated ×{sla.escalated_count}</span>
+                  ) : undefined}
+                </dd>
               </div>
             ) : undefined}
           </dl>

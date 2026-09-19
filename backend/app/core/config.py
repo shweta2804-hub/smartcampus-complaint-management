@@ -36,6 +36,12 @@ class Settings(BaseSettings):
     queue_provider: str = "redis"  # redis (Semester 1) | sqs (Semester 2)
     worker_max_attempts: int = 3
     worker_poll_interval_seconds: int = 5
+    # Phase 11 automatic escalation: the worker enqueues one
+    # `sla_escalation_sweep` job every N seconds (see app/worker/worker.py).
+    # 0 disables the automatic trigger — the explicit ADMIN endpoints
+    # (POST /sla-rules/run-escalation-pass, POST /complaints/{id}/escalate)
+    # keep working regardless.
+    sla_escalation_interval_seconds: int = 60
 
     # --- Object storage (Phase 6) ---
     storage_provider: str = "local"  # local (development) | s3 (cloud)

@@ -80,9 +80,7 @@ def sla_risk_rows(
     Operates on an already RBAC-scoped statement; the caller re-applies the
     same filters/pagination pattern as the list endpoint.
     """
-    ref = now or _now()
     stmt = stmt.where(
         Complaint.status.in_([*OPEN_STATUSES, SmartStatus.ESCALATED])
     ).order_by(Complaint.sla_due_at.is_(None), Complaint.sla_due_at.asc())
-    void = ref  # explicit: ordering is deadline-relative, no extra filtering
     return list(db.scalars(stmt.limit(limit)).all())

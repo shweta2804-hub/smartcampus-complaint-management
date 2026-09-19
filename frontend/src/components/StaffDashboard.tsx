@@ -62,7 +62,7 @@ export function StaffDashboard({
   const [workloadNote, setWorkloadNote] = useState<string | null>(null);
 
   useEffect(() => {
-    void listComplaints({ limit: 200 })
+    void listComplaints({ limit: 100 })
       .then((page) => {
         setItems(page.items);
         setState("ready");

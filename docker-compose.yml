@@ -141,6 +141,9 @@ services:
       STORAGE_ACCESS_KEY: ${STORAGE_ACCESS_KEY:-}
       STORAGE_SECRET_KEY: ${STORAGE_SECRET_KEY:-}
       WORKER_HEARTBEAT_SECONDS: ${WORKER_HEARTBEAT_SECONDS:-10}
+      # Phase 11 automatic SLA escalation: the worker enqueues a sweep job
+      # every N seconds (0 disables it; manual/admin escalation still works).
+      SLA_ESCALATION_INTERVAL_SECONDS: ${SLA_ESCALATION_INTERVAL_SECONDS:-60}
       # Phase 13 email delivery runs inside the worker.
       EMAIL_PROVIDER: ${EMAIL_PROVIDER:-console}
       # Same JWT settings as api so both processes validate identically.

@@ -41,7 +41,7 @@ export function MyComplaints({
   useEffect(() => {
     let cancelled = false;
     setState("loading");
-    listComplaints({ limit: 200 })
+    listComplaints({ limit: 100 })
       .then((page) => {
         if (!cancelled) {
           setItems(page.items);

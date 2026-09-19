@@ -143,6 +143,9 @@ export interface StaffWorkloadResponse {
 
 // --- query helpers -------------------------------------------------------------
 
+/** Backend page-size ceiling for complaint lists (`limit` is `le=100`). */
+export const MAX_COMPLAINT_PAGE_LIMIT = 100;
+
 export interface ComplaintFilters {
   status?: ComplaintStatus;
   priority?: Priority;
@@ -166,7 +169,13 @@ function toQuery(filters: ComplaintFilters): string {
 // --- endpoints ------------------------------------------------------------------
 
 export function listComplaints(filters: ComplaintFilters = {}): Promise<ComplaintListResponse> {
-  return requestWithAutoRefresh(`/complaints${toQuery(filters)}`);
+  // Never exceed the backend's page-size ceiling (it answers HTTP 422 for
+  // limit > 100, which previously broke the list screens).
+  const limit =
+    filters.limit === undefined
+      ? undefined
+      : Math.min(filters.limit, MAX_COMPLAINT_PAGE_LIMIT);
+  return requestWithAutoRefresh(`/complaints${toQuery({ ...filters, limit })}`);
 }
 
 export function getComplaint(id: string): Promise<Complaint> {
@@ -235,6 +244,35 @@ export function assignComplaint(
 export function staffWorkload(departmentId?: string): Promise<StaffWorkloadResponse> {
   const query = departmentId ? `?department_id=${departmentId}` : "";
   return requestWithAutoRefresh(`/staff/workload${query}`);
+}
+
+// --- SLA evaluation (api/v1/slas.py GET /complaints/{id}/sla) ------------------
+
+export type SlaState =
+  | "NO_SLA"
+  | "ON_TRACK"
+  | "WARNING"
+  | "BREACHED"
+  | "RESOLVED_OK"
+  | "RESOLVED_LATE";
+
+/** Mirrors schemas/sla.py SlaEvaluationOut. */
+export interface SlaEvaluation {
+  complaint_id: string;
+  state: SlaState;
+  rule_name: string | null;
+  sla_due_at: string | null;
+  warning_at: string | null;
+  escalate_at: string | null;
+  resolved_at: string | null;
+  escalated_count: number;
+  evaluated_at: string | null;
+  reason: string;
+}
+
+/** Point-in-time SLA evaluation for one complaint (view permission). */
+export function getComplaintSla(complaintId: string): Promise<SlaEvaluation> {
+  return requestWithAutoRefresh(`/complaints/${complaintId}/sla`);
 }
 
 const ACCESS_KEY = "smartcampus.access_token";

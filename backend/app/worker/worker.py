@@ -5,6 +5,11 @@ dequeued job is handled inside its own short-lived PostgreSQL session;
 success commits, failure rolls back and the queue service re-enqueues for
 retry (up to max_attempts).
 
+The Phase 11 SLA escalation sweep has no scheduler of its own: this process
+enqueues one ``sla_escalation_sweep`` job every
+``SLA_ESCALATION_INTERVAL_SECONDS`` (default 60, 0 disables), so escalation
+happens automatically while the manual/admin endpoints keep working.
+
 Run:  python -m app.worker.worker
 """
 
@@ -60,6 +65,40 @@ def _run_job(queue, job: dict) -> None:
         db.close()
 
 
+# Job type of the Phase 11 escalation sweep (handled by app/worker/jobs.py).
+SWEEP_JOB_TYPE = "sla_escalation_sweep"
+
+
+def enqueue_sweep_if_due(
+    queue,
+    *,
+    now: float,
+    next_sweep_at: float,
+    interval: int,
+) -> float:
+    """Enqueue one escalation sweep when ``interval`` seconds have elapsed.
+
+    Returns the next scheduled enqueue time (a monotonic-clock value). The
+    caller invokes this on every loop iteration and feeds the returned deadline
+    straight back in, so at most **one** sweep is enqueued per interval — the
+    worker never queues a duplicate sweep per poll. The job then travels the
+    normal queue path (Redis -> dequeue -> ``_run_job`` -> own DB session ->
+    retry on failure), reusing the existing infrastructure.
+
+    ``interval <= 0`` disables the automatic sweep. A queue outage never
+    raises: the failure is logged and the deadline still advances, so a Redis
+    blip cannot crash the worker or spam the log.
+    """
+    if interval <= 0 or now < next_sweep_at:
+        return next_sweep_at
+    try:
+        queue.enqueue(SWEEP_JOB_TYPE, {})
+        logger.info("enqueued automatic SLA escalation sweep")
+    except Exception:  # Redis down / misconfigured — retry next interval
+        logger.exception("could not enqueue the automatic SLA escalation sweep")
+    return now + interval
+
+
 def main() -> None:
     service = os.getenv("SERVICE_NAME", "smartcampus-worker")
     logger.info("%s starting (queue_provider=%s)", service, settings.queue_provider)
@@ -69,9 +108,23 @@ def main() -> None:
         raise SystemExit(1)
     logger.info("connected to Redis; polling for jobs")
     poll = max(1, settings.worker_poll_interval_seconds)
+    sweep_interval = settings.sla_escalation_interval_seconds
+    # The first sweep runs as soon as the worker starts (overdue complaints are
+    # picked up immediately); afterwards one sweep every `sweep_interval`.
+    next_sweep_at = time.monotonic()
+    logger.info(
+        "automatic SLA escalation sweep: %s",
+        f"every {sweep_interval}s" if sweep_interval > 0 else "disabled",
+    )
     signal.signal(signal.SIGTERM, _request_shutdown)
     signal.signal(signal.SIGINT, _request_shutdown)
     while _running:
+        next_sweep_at = enqueue_sweep_if_due(
+            queue,
+            now=time.monotonic(),
+            next_sweep_at=next_sweep_at,
+            interval=sweep_interval,
+        )
         try:
             job = queue.dequeue(timeout=poll)
         except Exception:

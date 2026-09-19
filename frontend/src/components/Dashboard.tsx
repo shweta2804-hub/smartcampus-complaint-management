@@ -73,10 +73,12 @@ export function Dashboard({
 
   useEffect(() => {
     let active = true;
-    // STUDENT/FACULTY see their own numbers; ADMIN the campus overview;
-    // every other staff-side role sees its work queue.
+    // STUDENT/FACULTY see their own numbers; ADMIN the campus overview and
+    // DEPARTMENT_HEAD the department-scoped overview (GET /dashboard/admin
+    // narrows heads to their own department on the backend); STAFF sees its
+    // work queue.
     const load =
-      role === "ADMIN"
+      role === "ADMIN" || role === "DEPARTMENT_HEAD"
         ? fetchAdminDashboard()
         : role === "STUDENT" || role === "FACULTY"
           ? fetchStudentDashboard()
@@ -100,7 +102,7 @@ export function Dashboard({
 
   return (
     <section>
-      <h2>{admin ? "Campus overview" : role === "STUDENT" || role === "FACULTY" ? "My complaints" : "My work queue"}</h2>
+      <h2>{admin ? "Campus overview" : role === "DEPARTMENT_HEAD" ? "Department overview" : role === "STUDENT" || role === "FACULTY" ? "My complaints" : "My work queue"}</h2>
 
       <div className="stat-grid">
         <StatCard label="Total" value={data.total} />

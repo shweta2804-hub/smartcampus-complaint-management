@@ -38,6 +38,45 @@ export function priorityBadge(priority: Priority): ReactNode {
   return <span className={`badge pr-${priority.toLowerCase()}`}>{priority}</span>;
 }
 
+/** Backend SLA states (schemas/sla.py SlaState) → existing badge classes. */
+export type SlaState =
+  | "NO_SLA"
+  | "ON_TRACK"
+  | "WARNING"
+  | "BREACHED"
+  | "RESOLVED_OK"
+  | "RESOLVED_LATE";
+
+const SLA_STATE_BADGE: Record<SlaState, string> = {
+  NO_SLA: "st-closed",
+  ON_TRACK: "st-assigned",
+  WARNING: "pr-high",
+  BREACHED: "pr-critical",
+  RESOLVED_OK: "st-resolved",
+  RESOLVED_LATE: "st-escalated",
+};
+
+/** CSS class per SLA state, reusing the existing status/priority badge palette. */
+export function slaStateBadgeClass(state: SlaState): string {
+  return SLA_STATE_BADGE[state] ?? "st-closed";
+}
+
+/**
+ * SLA cell for complaint lists — derived only from fields the list API already
+ * returns (sla_due_at + status). No extra requests, no invented values.
+ */
+export function slaDueCell(complaint: Pick<Complaint, "sla_due_at" | "status">): ReactNode {
+  if (!complaint.sla_due_at) return "—";
+  const terminal = complaint.status === "RESOLVED" || complaint.status === "CLOSED" || complaint.status === "REJECTED";
+  const overdue = !terminal && new Date(complaint.sla_due_at).getTime() < Date.now();
+  return (
+    <>
+      {formatDate(complaint.sla_due_at)}{" "}
+      {overdue ? <span className="badge pr-critical">overdue</span> : undefined}
+    </>
+  );
+}
+
 // --- small layout helpers ----------------------------------------------------------
 
 export function StatCard(props: {
@@ -119,6 +158,7 @@ export function ComplaintTable({
             {showDepartment ? <th>Department</th> : undefined}
             {showAssignee ? <th>Assigned Staff</th> : undefined}
             <th>Status</th>
+            <th>SLA due</th>
             <th>Date</th>
           </tr>
         </thead>
@@ -132,6 +172,7 @@ export function ComplaintTable({
               {showDepartment ? <td>{complaint.department?.name ?? "—"}</td> : undefined}
               {showAssignee ? <td>{complaint.assigned_to?.full_name ?? "Unassigned"}</td> : undefined}
               <td>{statusBadge(complaint.status)}</td>
+              <td>{slaDueCell(complaint)}</td>
               <td>{formatDate(complaint.created_at)}</td>
             </tr>
           ))}
