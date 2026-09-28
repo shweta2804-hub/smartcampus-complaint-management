@@ -8,6 +8,7 @@ export default defineConfig({
   plugins: [react()],
   server: {
     host: true,
+    allowedHosts: [".vercel.run"],
     port: 5173,
     proxy: {
       "/api": {
