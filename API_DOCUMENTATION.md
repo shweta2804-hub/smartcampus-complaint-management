@@ -1,8 +1,10 @@
 # SmartCampus — API Documentation
 
 > Phase 3 scope: health + authentication endpoints and the RBAC foundation.
-> Later phases extend this document as they deliver complaint, Smart Engine and
-> analytics endpoints (see `DEVELOPMENT_PLAN.md`).
+> Later phases extend this document as they deliver complaint, Smart Engine,
+> analytics, dashboard, SLA/escalation, notifications and audit endpoints
+> (see `DEVELOPMENT_PLAN.md` → "Phase Progress Log"). The RBAC matrix at the
+> end of this document covers the full Phases 1–19 route surface.
 
 Base URL (local dev): `http://localhost:8000/api/v1`
 Interactive docs: `http://localhost:8000/docs` (OpenAPI JSON: `/openapi.json`)
@@ -289,7 +291,8 @@ in the allow-list — roles are an allow-list, not a hierarchy.
 - **Security notes:** `Content-Disposition` forces a download (no inline HTML
   execution); client filenames are sanitised to a portable basename; download
   headers quote the filename for non-ASCII names; `UploadFile` is read fully
-  into memory only after the size cap is checked at the framework level.
+  into memory only after the application-level `_validate_attachment` checks
+  (extension allow-list, declared-type match, magic-byte sniff, size cap) pass.
 
 ## Phase 7 — Smart Classification
 
@@ -425,7 +428,15 @@ Every result includes a human-readable `explanation`, e.g.
 - On a match the complaint is stored with `is_duplicate = true` and `master_incident_id = <master id>`, a `duplicate_groups` row is written (`matched_by = JACCARD`, similarity score), and the `COMPLAINT.CREATE` audit entry gains a `duplicate_of` field. No match → both fields stay `null`/`false` and no group row is written.
 - Uses only existing Phase 2 tables (`complaints.is_duplicate`, `complaints.master_incident_id`, `duplicate_groups`) — no migration.
 
-## Endpoint → RBAC matrix (Phase 3)
+## Endpoint → RBAC matrix (Phases 1–19, verified against `backend/app/api/v1/`)
+
+Conventions: `required` = `require_authenticated_user` (any active role, plus
+object-level checks where noted); `ADMIN` = `require_admin`; named pairs use
+`require_roles(...)`. Complaint read/manage checks are `_ensure_view` /
+`_ensure_manage` in `complaints.py`: view = reporter (own) + ADMIN (all) +
+STAFF/DEPARTMENT_HEAD (own department) + PBL_COORDINATOR (PBL_MANAGEMENT
+department); manage = ADMIN + STAFF/DEPARTMENT_HEAD of the complaint's
+department.
 
 | Endpoint | Auth | Roles |
 | -------- | ---- | ----- |
@@ -435,3 +446,49 @@ Every result includes a human-readable `explanation`, e.g.
 | `POST /auth/refresh` | refresh token in body | any |
 | `POST /auth/logout` | access token and/or refresh token | any |
 | `GET /auth/me` | required | any active role |
+| `GET /users` | required + list guard | ADMIN (all); DEPARTMENT_HEAD (own department); others 403 |
+| `POST /users` | ADMIN | ADMIN |
+| `GET /users/{user_id}` | required + view guard | self; ADMIN (all); DEPARTMENT_HEAD (own department); others 403 |
+| `PATCH /users/{user_id}` | required + update guard | self (full_name/phone only); ADMIN (all fields); others 403 |
+| `GET /roles` | required | any active role |
+| `GET /departments` | required | any active role |
+| `POST /departments` | ADMIN | ADMIN |
+| `GET /departments/{department_id}` | required | any active role |
+| `PATCH /departments/{department_id}` | ADMIN | ADMIN |
+| `GET /departments/{department_id}/users` | required + member guard | ADMIN (any); DEPARTMENT_HEAD (own department); others 403 |
+| `GET /categories` | required | any active role |
+| `POST /categories` | ADMIN | ADMIN |
+| `GET /categories/{category_id}` | required | any active role |
+| `PATCH /categories/{category_id}` | ADMIN | ADMIN |
+| `GET /dashboard/student` | required | own complaints (reported_by = caller) |
+| `GET /dashboard/staff` | required | own work queue (assigned_to = caller) |
+| `GET /dashboard/admin` | required | RBAC-scoped overview (DEPARTMENT_HEAD pinned to own department) |
+| `POST /complaints` | required | any active role (reported_by = caller) |
+| `GET /complaints` | required | RBAC-scoped list (reporter / department / all / PBL area) |
+| `GET /complaints/{complaint_id}` | required + view guard | reporter + ADMIN + STAFF/DEPARTMENT_HEAD (own department) + PBL_COORDINATOR (PBL area) |
+| `PATCH /complaints/{complaint_id}` | required + manage guard | ADMIN + STAFF/DEPARTMENT_HEAD (own department) |
+| `PATCH /complaints/{complaint_id}/status` | required + manage guard | ADMIN + STAFF/DEPARTMENT_HEAD (own department) |
+| `POST /complaints/{complaint_id}/resolve` | required + manage guard | ADMIN + STAFF/DEPARTMENT_HEAD (own department) |
+| `POST /complaints/{complaint_id}/comments` | required + view guard; internal needs manage guard | public: anyone with view; internal: ADMIN + STAFF/DEPARTMENT_HEAD (own department) |
+| `GET /complaints/{complaint_id}/comments` | required + view guard | view guard (internal notes hidden from non-management) |
+| `GET /complaints/{complaint_id}/status-history` | required + view guard | view guard |
+| `POST /complaints/{complaint_id}/attachments` | required + view guard | anyone with view (duplicate content → 409) |
+| `GET /attachments/{attachment_id}/download` | required + view guard | anyone with view of the owning complaint |
+| `POST /complaints/{complaint_id}/assign` | required + manage guard | ADMIN + STAFF/DEPARTMENT_HEAD (own department) |
+| `GET /staff/workload` | required + workload guard | ADMIN (any/all departments); DEPARTMENT_HEAD (own department); others 403 |
+| `GET /sla-rules` | required | any active role |
+| `POST /sla-rules` | ADMIN | ADMIN |
+| `GET /sla-rules/{rule_id}` | required | any active role |
+| `PATCH /sla-rules/{rule_id}` | ADMIN | ADMIN |
+| `GET /complaints/{complaint_id}/sla` | required + view guard | view guard |
+| `POST /complaints/{complaint_id}/escalate` | required + manage guard | ADMIN + STAFF/DEPARTMENT_HEAD (own department) |
+| `POST /sla-rules/run-escalation-pass` | ADMIN | ADMIN |
+| `POST /smart/classify` | required | any active role (preview) |
+| `POST /smart/priority` | required | any active role (preview) |
+| `POST /smart/duplicate` | required | any active role (preview) |
+| `GET /notifications` | required | own inbox only |
+| `POST /notifications/{notification_id}/read` | required | own notification only (others 404) |
+| `GET /api/v1/analytics/overview` | required | DEPARTMENT_HEAD, ADMIN (others 403) |
+| `GET /audit` | required | ADMIN (all); others scoped to own/visible complaints + own actions |
+| `GET /health/live` | public | — |
+| `GET /health/queue` | public | — |

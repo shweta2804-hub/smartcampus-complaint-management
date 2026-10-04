@@ -226,6 +226,25 @@ export function resolveComplaint(complaintId: string, comment?: string): Promise
   });
 }
 
+/** Manual escalation for the management roles — `POST /complaints/{id}/escalate`.
+ *  No request body. The SLA engine decides whether the ticket actually moves
+ *  (it refuses terminal states and tickets already escalated), so callers must
+ *  inspect `escalated` / `reason` in the response. */
+export interface EscalationResult {
+  complaint_id: string;
+  escalated: boolean;
+  reason: string;
+  target_role_code: string | null;
+  target_user_id: string | null;
+}
+
+export function escalateComplaint(complaintId: string): Promise<EscalationResult> {
+  return requestWithAutoRefresh(`/complaints/${complaintId}/escalate`, {
+    method: "POST",
+  });
+}
+
+
 /** Auto (empty body) or manual assignment (assignee_id set). */
 export function assignComplaint(
   complaintId: string,

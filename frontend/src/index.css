@@ -48,93 +48,265 @@ body {
 }
 
 .topbar {
-  background: var(--navy);
+  background: #17203d;
   color: #ffffff;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 0 1.25rem;
-  min-height: 58px;
-  box-shadow: var(--shadow);
+  height: 72px;
+  min-height: 72px;
+  padding: 0 24px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
   position: sticky;
   top: 0;
   z-index: 20;
 }
 
+/* Left group: menu button + brand mark/text. */
+.topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.burger {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
+  padding: 0;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+  cursor: pointer;
+  transition:
+    background 160ms ease,
+    border-color 160ms ease;
+}
+
+.burger:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.burger:focus-visible {
+  outline: 2px solid #b6a8ff;
+  outline-offset: 2px;
+}
+
 .brand {
   display: flex;
   align-items: center;
-  gap: 0.65rem;
-  color: #ffffff;
-  text-decoration: none;
-  cursor: pointer;
-  background: none;
-  border: none;
-  font: inherit;
+  flex: 0 0 auto;
+  gap: 10px;
+  min-width: 0;
   padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: #ffffff;
+  text-align: left;
+  cursor: pointer;
+}
+
+.brand:focus-visible {
+  outline: 2px solid #b6a8ff;
+  outline-offset: 3px;
+  border-radius: 8px;
 }
 
 .brand-mark {
-  width: 34px;
-  height: 34px;
-  border-radius: 8px;
-  background: #ffffff;
-  color: var(--navy);
   display: grid;
   place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  border-radius: 10px;
+  background: var(--purple);
+  color: #ffffff;
   font-weight: 800;
-  font-size: 0.95rem;
-  letter-spacing: 0.02em;
+  font-size: 15px;
+  letter-spacing: 0;
 }
 
+.brand-copy {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+}
+
+/* Primary product name — never clipped or squeezed away. */
 .brand-name {
-  font-size: 1.05rem;
+  display: block;
+  font-size: 18px;
+  line-height: 22px;
   font-weight: 700;
-  letter-spacing: 0.02em;
+  color: #ffffff;
+  letter-spacing: -0.2px;
+  white-space: nowrap;
 }
 
+/* Secondary descriptor — yields (ellipsis) before the product name does. */
 .brand-sub {
   display: block;
-  font-size: 0.68rem;
-  font-weight: 400;
-  color: #c6d6ec;
-  letter-spacing: 0.05em;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.55);
   text-transform: uppercase;
+  letter-spacing: 0.8px;
+  white-space: nowrap;
+}
+
+/* Right group: notifications + account. */
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
 }
 
 .topbar-user {
   display: flex;
   align-items: center;
-  gap: 0.85rem;
-  font-size: 0.88rem;
+  gap: 10px;
+  min-width: 0;
 }
 
 .topbar-user .who {
   text-align: right;
   line-height: 1.25;
+  min-width: 0;
 }
 
 .topbar-user .who strong {
   display: block;
-  font-weight: 600;
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 700;
+  color: #ffffff;
 }
 
 .topbar-user .who span {
-  color: #c6d6ec;
-  font-size: 0.75rem;
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.6);
 }
 
 .avatar {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  background: #ffffff;
-  color: var(--navy);
   display: grid;
   place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: #ffffff;
+  color: #17203d;
   font-weight: 700;
-  font-size: 0.85rem;
+  font-size: 14px;
+}
+
+/* Account action — a quiet secondary control, not a primary CTA. */
+.topbar .button.ghost {
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: transparent;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  transition:
+    background 160ms ease,
+    border-color 160ms ease;
+}
+
+.topbar .button.ghost:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+.topbar .button.ghost:focus-visible,
+.topbar .icon-btn:focus-visible {
+  outline: 2px solid #b6a8ff;
+  outline-offset: 2px;
+}
+
+/* --- header breakpoints: 72px desktop / 68px tablet / 64px mobile ----------- */
+
+@media (max-width: 1100px) {
+  .topbar {
+    height: 68px;
+    min-height: 68px;
+    padding: 0 16px;
+  }
+}
+
+@media (max-width: 900px) {
+  .brand-sub {
+    display: none;
+  }
+}
+
+@media (max-width: 768px) {
+  .topbar {
+    height: 64px;
+    min-height: 64px;
+    padding: 0 14px;
+  }
+
+  .topbar-left,
+  .topbar-actions {
+    gap: 10px;
+  }
+
+  .brand {
+    gap: 8px;
+  }
+
+  .brand-mark {
+    width: 36px;
+    height: 36px;
+    border-radius: 9px;
+    font-size: 14px;
+  }
+
+  /* SmartCampus stays visible on mobile — only the descriptor is hidden. */
+  .brand-name {
+    font-size: 16px;
+  }
+
+  .burger,
+  .topbar .icon-btn {
+    width: 38px;
+    height: 38px;
+  }
+
+  /* Keep the header compact: name, role and the text account action hide. */
+  .topbar-user .who,
+  .topbar .button.ghost {
+    display: none;
+  }
+
+  .avatar {
+    width: 36px;
+    height: 36px;
+    font-size: 13px;
+  }
 }
 
 .body {
@@ -143,63 +315,126 @@ body {
   min-height: 0;
 }
 
+/* --- sidebar (navy, matches the SmartCampus header) ----------------------- */
 .sidebar {
   width: 230px;
+  min-width: 230px;
+  max-width: 230px;
   flex-shrink: 0;
-  background: #ffffff;
-  border-right: 1px solid var(--card-border);
-  padding: 1rem 0.75rem;
+  background: #17203d;
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 24px 16px 16px;
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  gap: 8px;
+  overflow-y: auto;
 }
 
 .sidebar .nav-section {
-  font-size: 0.68rem;
+  font-size: 11px;
+  font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--muted);
-  padding: 0.75rem 0.75rem 0.3rem;
+  letter-spacing: 0.8px;
+  color: rgba(255, 255, 255, 0.5);
+  margin: 0 0 10px;
+  padding: 0 12px;
 }
 
 .nav-item {
   display: flex;
   align-items: center;
-  gap: 0.65rem;
+  gap: 12px;
   width: 100%;
+  height: 42px;
   text-align: left;
   border: none;
   background: none;
   font: inherit;
-  font-size: 0.92rem;
-  color: var(--text);
-  padding: 0.55rem 0.75rem;
+  font-size: 14px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.82);
+  padding: 0 12px;
   border-radius: 8px;
   cursor: pointer;
-  border-left: 3px solid transparent;
+  transition: background-color 160ms ease, color 160ms ease;
 }
 
 .nav-item:hover {
-  background: #f4f7fb;
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
 }
 
 .nav-item.active {
-  background: var(--blue-soft);
-  color: var(--navy);
+  background: #6552d0;
+  color: #ffffff;
   font-weight: 600;
-  border-left-color: var(--blue);
 }
 
-.nav-item .icon {
-  width: 20px;
-  text-align: center;
-  opacity: 0.85;
+.nav-item:focus-visible {
+  outline: 2px solid #b6a8ff;
+  outline-offset: 2px;
+}
+
+.nav-item svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+/* Support item is pinned to the bottom, visually separated. */
+.sidebar .nav-footer {
+  margin-top: auto;
+  padding-top: 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .content {
   flex: 1;
   padding: 1.5rem 2rem 3rem;
   min-width: 0;
+}
+
+/* --- mobile drawer (<=768px only; desktop above is untouched) ------------
+   The sidebar becomes an off-canvas overlay driven by the existing
+   menuOpen state — closed at left:-240px, open at left:0, with the
+   existing .sidebar-overlay element dimming the full-screen content. */
+@media (max-width: 768px) {
+  .sidebar {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: -240px;
+    width: 230px;
+    min-width: 230px;
+    max-width: 230px;
+    z-index: 100;
+    transition: left 180ms ease;
+  }
+
+  .sidebar.open {
+    left: 0;
+  }
+
+  .sidebar-overlay {
+    display: none;
+  }
+
+  .sidebar-overlay.open {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.45);
+    z-index: 90;
+  }
+
+  /* Content always uses the full viewport width (no 230px reserved). */
+  .body {
+    min-width: 0;
+  }
+
+  .content {
+    min-width: 0;
+  }
 }
 
 .page-head {
@@ -607,13 +842,6 @@ table.data .mono {
   color: var(--danger);
 }
 
-
-.hint-small {
-  margin: 0;
-  color: #9ca3af;
-  font-size: 0.82rem;
-}
-
 /* --- Phase 4: reference-data cards ---------------------------------------- */
 
 .ref-grid {
@@ -807,4 +1035,2249 @@ table.data .mono {
   background: #ffffff;
   margin-bottom: 0.5rem;
   width: 100%;
+}
+/* ---------- portal tokens and base ---------- */
+:root {
+  --navy: #17203d;
+  --purple: #6552d0;
+  --purple-dark: #5443bd;
+  --purple-tint: #f2f0fc;
+  --purple-line: #d9d3f2;
+  --card-border: #e4e2f2;
+  --text: #1f2430;
+  --muted: #6b7280;
+  --shadow-sm: 0 1px 2px rgba(23, 32, 61, 0.06);
+    --shadow-card: 0 1px 3px rgba(23, 32, 61, 0.08);
+  --radius: 12px;
+}
+/* ---------- shared portal bits (login + boot screens ONLY) ----------
+   These styles are for LIGHT backgrounds. They must stay scoped so they
+   never override the authenticated navy header brand rules above
+   (otherwise SmartCampus renders navy-on-navy and disappears). */
+.login-shell .brand,
+.boot-screen .brand,
+.login-panel .brand {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+}
+.login-shell .brand-mark,
+.boot-screen .brand-mark,
+.login-panel .brand-mark {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--navy);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 1rem;
+  flex-shrink: 0;
+}
+.login-shell .brand-name,
+.boot-screen .brand-name,
+.login-panel .brand-name {
+  color: var(--navy);
+  font-weight: 800;
+  font-size: 1.05rem;
+  line-height: 1.2;
+}
+.login-shell .brand-sub,
+.boot-screen .brand-sub,
+.login-panel .brand-sub {
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.2;
+}
+/* ---------- buttons and links ---------- */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  background: var(--purple);
+  color: #fff;
+  border: 1px solid var(--purple);
+  border-radius: 9px;
+  padding: 0.65rem 1rem;
+  font-weight: 700;
+  font-size: 0.95rem;
+  cursor: pointer;
+  font-family: inherit;
+}
+.button:hover {
+  background: var(--purple-dark);
+  border-color: var(--purple-dark);
+}
+.button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.button.auth-submit {
+  width: 100%;
+  margin-top: 0.6rem;
+}
+.link {
+  background: none;
+  border: none;
+  color: var(--purple);
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0;
+  font-size: 0.88rem;
+  font-family: inherit;
+}
+.link:hover {
+  text-decoration: underline;
+}
+/* ---------- student portal layout ---------- */
+.student-portal {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  max-width: 1100px;
+}
+.student-portal h3 {
+  margin: 0 0 0.6rem;
+  color: var(--navy);
+  font-size: 1rem;
+}
+.welcome-card {
+  background: #fff;
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  padding: 1.1rem 1.2rem;
+  box-shadow: var(--shadow-card);
+}
+.welcome-card h2 {
+  margin: 0 0 0.25rem;
+  color: var(--navy);
+  font-size: 1.35rem;
+}
+.quick-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.8rem;
+}
+.quick-card {
+  display: flex;
+  gap: 0.7rem;
+  align-items: flex-start;
+  text-align: left;
+  background: #fff;
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  padding: 0.9rem;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  font-family: inherit;
+  font-size: 0.9rem;
+  color: var(--text);
+  width: 100%;
+}
+.quick-card:hover {
+  border-color: var(--purple-line);
+}
+.quick-card.primary {
+  background: var(--purple);
+  border-color: var(--purple);
+  color: #fff;
+}
+.quick-icon {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  border-radius: 9px;
+  background: var(--purple-tint);
+  color: var(--purple);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 1.05rem;
+}
+.quick-card.primary .quick-icon {
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+}
+.quick-card strong {
+  display: block;
+  color: var(--navy);
+  font-size: 0.92rem;
+}
+.quick-card.primary strong {
+  color: #fff;
+}
+.quick-card small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+/* ---------- recent complaints and status ---------- */
+.recent-card {
+  background: #fff;
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.8rem 1rem;
+  border-bottom: 1px solid var(--card-border);
+}
+.card-head h3 {
+  margin: 0;
+  color: var(--navy);
+  font-size: 1rem;
+}
+.card-head button {
+  background: none;
+  border: none;
+  color: var(--purple);
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 0.85rem;
+}
+.recent-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.recent-list li {
+  border-bottom: 1px solid var(--card-border);
+}
+.recent-list li:last-child {
+  border-bottom: none;
+}
+.recent-list li > button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.8rem;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: none;
+  padding: 0.75rem 1rem;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 0.9rem;
+  color: var(--text);
+}
+.recent-list li > button:hover {
+  background: var(--purple-tint);
+}
+.recent-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+.recent-main small {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+.recent-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+.recent-meta small {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+.status-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.8rem;
+}
+.status-card {
+  background: #fff;
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  padding: 0.9rem;
+  text-align: center;
+  box-shadow: var(--shadow-sm);
+}
+.status-card strong {
+  display: block;
+  color: var(--navy);
+  font-size: 1.4rem;
+}
+.status-card span {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.status-card.progress {
+  background: #fef3c7;
+}
+.status-card.success {
+  background: #dcfce7;
+}
+.quick-card.primary small {
+  color: #e7e3f7;
+}
+
+/* --- my complaints page ----------------------------------------------------- */
+
+.mc-head {
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.mc-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  padding-bottom: 1rem;
+  margin-bottom: 1rem;
+  border-bottom: 1px solid #eef2f7;
+}
+
+.mc-input,
+.mc-select {
+  flex: 1 1 12rem;
+  min-width: 0;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--card-border);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9rem;
+}
+
+/* The search box leads the bar; the two selects share the remaining space. */
+.mc-filters .mc-input {
+  flex: 2 1 16rem;
+}
+
+.mc-input:focus,
+.mc-select:focus {
+  outline: none;
+  border-color: var(--purple);
+  box-shadow: 0 0 0 3px var(--purple-tint);
+}
+
+.mc-count {
+  margin: 0 0 0.75rem;
+  font-size: 0.85rem;
+}
+
+/* Table polish: the Action header aligns with its right-aligned cell, dates
+   never break mid-string, and the last row doesn't double the card border. */
+.mc-table th:last-child {
+  text-align: right;
+}
+
+.mc-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.mc-cell-date {
+  white-space: nowrap;
+}
+
+.mc-table .mc-title {
+  font-weight: 600;
+  color: var(--navy);
+  white-space: normal;
+}
+
+.mc-table td.mc-action {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.mc-table td .badge + .badge {
+  margin-left: 0.35rem;
+}
+
+.mc-empty-actions {
+  display: flex;
+  justify-content: center;
+  margin-top: 0.75rem;
+}
+
+/* Loading / empty states inside the list card read as intentional, not bare. */
+.mc-list .loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  padding: 2.25rem 1rem;
+}
+
+.mc-list .loading::before {
+  content: "";
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  border: 2px solid var(--card-border);
+  border-top-color: var(--purple);
+  border-radius: 50%;
+  animation: mc-spin 0.8s linear infinite;
+}
+
+@keyframes mc-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.mc-list .empty-state {
+  background: #f8fafc;
+  border: 1px dashed var(--card-border);
+  border-radius: 10px;
+  padding: 2.25rem 1rem;
+}
+
+.mc-list .empty-state strong {
+  display: block;
+  margin-bottom: 0.25rem;
+  color: var(--navy);
+  font-size: 0.98rem;
+}
+
+/* Mobile: each complaint becomes a stacked card instead of a wide table. */
+@media (max-width: 768px) {
+  .mc-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .mc-head .button {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .mc-input,
+  .mc-select {
+    flex: 1 1 100%;
+  }
+
+  .mc-table thead {
+    display: none;
+  }
+
+  .mc-table,
+  .mc-table tbody,
+  .mc-table tr,
+  .mc-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .mc-table tr {
+    background: #fff;
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius);
+    padding: 0.75rem 0.9rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .mc-table td {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 1rem;
+    padding: 0.2rem 0;
+    border: 0;
+    text-align: left;
+  }
+
+  .mc-table td::before {
+    content: attr(data-label);
+    flex-shrink: 0;
+    color: var(--muted);
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  .mc-table td.mc-title {
+    margin-bottom: 0.4rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid #eef2f7;
+  }
+
+  .mc-table td.mc-title::before {
+    content: none;
+  }
+
+  .mc-table td.mc-action {
+    padding-top: 0.5rem;
+    text-align: left;
+  }
+}
+
+/* --- notification center ---------------------------------------------------- */
+
+/* Header bell (topbar) — kept close to the existing icon-button shape. */
+.icon-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
+  padding: 0;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.06);
+  color: #ffffff;
+  cursor: pointer;
+  transition:
+    background 160ms ease,
+    border-color 160ms ease;
+}
+
+.icon-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+/* Unread indicator — rendered only when the API reports unread > 0. */
+.icon-btn .dot {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 9px;
+  height: 9px;
+  box-sizing: content-box;
+  border-radius: 50%;
+  background: var(--purple);
+  border: 2px solid #17203d;
+}
+
+.notif-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.9rem;
+}
+
+.notif-count {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.notif-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.notif-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--card-border);
+  border-left: 3px solid transparent;
+  border-radius: var(--radius);
+  background: #ffffff;
+}
+
+.notif-item.unread {
+  background: var(--purple-tint);
+  border-left-color: var(--purple);
+}
+
+.notif-main {
+  min-width: 0;
+}
+
+.notif-type {
+  display: inline-block;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--purple);
+}
+
+.notif-title {
+  display: block;
+  margin-top: 0.1rem;
+  font-size: 0.95rem;
+  color: var(--navy);
+}
+
+.notif-body {
+  margin: 0.25rem 0 0.35rem;
+  font-size: 0.88rem;
+  color: var(--text);
+}
+
+.notif-meta {
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+.notif-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.35rem;
+  flex-shrink: 0;
+  font-size: 0.8rem;
+}
+
+.notif-pill {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #ffffff;
+  background: var(--purple);
+  border-radius: 999px;
+  padding: 0.15rem 0.5rem;
+}
+
+@media (max-width: 640px) {
+  .notif-item {
+    flex-direction: column;
+  }
+
+  .notif-actions {
+    flex-direction: row;
+    align-items: center;
+  }
+}
+
+/* --- complaint details (case view) ------------------------------------------ */
+
+.cd-head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.cd-head .link {
+  align-self: flex-start;
+  font-size: 0.85rem;
+}
+
+/* Visible keyboard focus for every interactive control on this screen. */
+.cd-head .link:focus-visible,
+.cd-grid button:focus-visible {
+  outline: 2px solid #b6a8ff;
+  outline-offset: 2px;
+}
+
+.cd-head-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  margin-top: 0.35rem;
+}
+
+.cd-ticket {
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: var(--navy);
+  background: var(--blue-soft);
+  border: 1px solid #cfdcef;
+  border-radius: 8px;
+  padding: 0.15rem 0.5rem;
+}
+
+.cd-title {
+  font-size: 1.45rem;
+  line-height: 1.25;
+  color: var(--navy-dark);
+  margin: 0.15rem 0 0;
+  overflow-wrap: anywhere;
+}
+
+.cd-sub {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+/* Two-column case layout: content on the left, state/actions on the right. */
+.cd-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.cd-col {
+  min-width: 0;
+}
+
+.cd-col > .card:last-child {
+  margin-bottom: 0;
+}
+
+.cd-description {
+  margin: 0 0 0.9rem;
+  font-size: 0.95rem;
+  line-height: 1.55;
+  /* Preserve the reporter's own line breaks in the description. */
+  white-space: pre-wrap;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+/* Label/value metadata grid (complaint content). */
+.info-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 0.7rem 1.25rem;
+  margin: 0;
+}
+
+.info-list > div {
+  min-width: 0;
+}
+
+.info-list dt {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  margin-bottom: 0.15rem;
+}
+
+.info-list dd {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.cd-id {
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+/* Compact fact list (right column) — a fixed, tidy 2x2 so short facts never
+   leave a ragged 3+1 row; wide facts span both columns. */
+.cd-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.7rem 1rem;
+  margin: 0;
+}
+
+.cd-facts > div {
+  min-width: 0;
+}
+
+.cd-facts .cd-fact-wide {
+  grid-column: 1 / -1;
+}
+
+.cd-facts dt {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  margin-bottom: 0.2rem;
+}
+
+.cd-facts dd {
+  margin: 0;
+  font-size: 0.9rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.cd-sla {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  margin-top: 0.85rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--card-border);
+  font-size: 0.8rem;
+}
+
+.cd-reason {
+  margin: 0.5rem 0 0;
+  font-size: 0.82rem;
+}
+
+/* Staff actions are interactive — a purple accent keeps them visually
+   distinct from the read-only information cards above. */
+.cd-staff {
+  border-left: 3px solid var(--purple);
+}
+
+/* Activity feed (status history + comments merged, newest first). */
+.cd-hint {
+  margin: -0.4rem 0 0.9rem;
+  font-size: 0.85rem;
+}
+
+.cd-empty {
+  margin: 0;
+  padding: 0.85rem 1rem;
+  background: #f7f9fc;
+  border: 1px dashed var(--card-border);
+  border-radius: var(--radius);
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.cd-feed li {
+  padding-bottom: 0.9rem;
+}
+
+.cd-feed li.cd-feed-comment::before {
+  background: var(--purple);
+  border-color: var(--purple-tint);
+}
+
+.cd-feed-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.cd-feed-kind {
+  font-size: 0.66rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--navy);
+  background: var(--blue-soft);
+  border-radius: 999px;
+  padding: 0.1rem 0.45rem;
+}
+
+.cd-feed-comment .cd-feed-kind {
+  color: var(--purple);
+  background: var(--purple-tint);
+}
+
+.cd-feed-author {
+  font-size: 0.9rem;
+  color: var(--navy);
+}
+
+.cd-feed-body {
+  margin: 0.3rem 0 0;
+  font-size: 0.9rem;
+  /* Keep the author's own line breaks in comments. */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Timestamps right-align so each activity row scans cleanly. */
+.cd-feed-head .when {
+  margin-left: auto;
+}
+
+.cd-feed-note {
+  margin: 0.3rem 0 0;
+  font-size: 0.85rem;
+}
+
+/* Attachments. */
+.attachment-list {
+  list-style: none;
+  margin: 0 0 0.9rem;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.attachment-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--card-border);
+  border-radius: 8px;
+  background: #fbfcfe;
+}
+
+.cd-attach-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.cd-attach-name {
+  font-size: 0.88rem;
+  color: var(--navy);
+  overflow-wrap: anywhere;
+}
+
+.attachment-list .muted {
+  font-size: 0.76rem;
+}
+
+/* Inline forms used by this screen (comments, attachment, staff actions). */
+.action-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.action-row input,
+.action-row select,
+.comment-form textarea {
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--card-border);
+  border-radius: 8px;
+  background: #ffffff;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.88rem;
+}
+
+.action-row input,
+.action-row select {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.action-row input[type="checkbox"] {
+  flex: 0 0 auto;
+}
+
+.action-row input:focus,
+.action-row select:focus,
+.comment-form textarea:focus {
+  outline: none;
+  border-color: var(--purple);
+  box-shadow: 0 0 0 3px var(--purple-tint);
+}
+
+.comment-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin-top: 0.9rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--card-border);
+}
+
+.comment-form textarea {
+  min-height: 4.5rem;
+  resize: vertical;
+}
+
+.checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.checkbox input {
+  accent-color: var(--purple);
+}
+
+/* Composer buttons sit right; the staff checkbox keeps the left. When the
+   checkbox is absent (students) the submit button still right-aligns. */
+.comment-form .action-row {
+  justify-content: flex-end;
+}
+
+.comment-form .action-row .checkbox {
+  margin-right: auto;
+}
+
+@media (max-width: 768px) {
+  .cd-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cd-title {
+    font-size: 1.25rem;
+  }
+
+  /* Attachment rows fit the viewport: metadata wraps, Download goes full width. */
+  .attachment-list li {
+    flex-wrap: wrap;
+  }
+
+  .attachment-list li .button {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
+
+  /* Inline controls stack full-width; buttons stretch on their own lines. */
+  .action-row input,
+  .action-row select {
+    flex: 1 1 100%;
+  }
+
+  .action-row .button {
+    flex: 1 1 auto;
+  }
+}
+
+/* --- submit complaint (form polish + smart result panel) --------------------- */
+
+.submit-form-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.submit-form-head h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  color: var(--navy-dark);
+}
+
+.req {
+  color: var(--danger);
+  font-weight: 700;
+}
+
+/* Readable measure: the form (and its success block) stay balanced on
+   wide desktops instead of stretching edge-to-edge. */
+.submit-success,
+.submit-form {
+  max-width: 920px;
+}
+
+.submit-form > .field {
+  margin-bottom: 0.9rem;
+}
+
+.submit-form .form-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-bottom: 0.9rem;
+}
+
+.submit-form .field .field-select {
+  margin-bottom: 0;
+}
+
+.field .field-label {
+  font-weight: 600;
+  font-size: 0.82rem;
+}
+
+.advanced {
+  margin: 0.2rem 0 0.9rem;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  background: #fbfcfe;
+}
+
+.advanced > summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.85rem;
+  color: var(--navy);
+}
+
+.advanced > summary::marker {
+  color: var(--purple);
+}
+
+.advanced[open] > summary {
+  margin-bottom: 0.5rem;
+}
+
+.advanced > .hint-small {
+  margin-bottom: 0.2rem;
+}
+
+/* Attachment picker */
+.file-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.file-field input[type="file"] {
+  width: 100%;
+  padding: 0.45rem 0.55rem;
+  border: 1px dashed #c9d4e0;
+  border-radius: 8px;
+  background: #fbfcfe;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.file-field input[type="file"]:focus {
+  outline: 2px solid var(--blue);
+  outline-offset: 1px;
+}
+
+.file-picked {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  min-width: 0;
+  font-size: 0.85rem;
+}
+
+.file-name {
+  color: var(--navy);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* Submit bar */
+.submit-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-top: 1.1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--card-border);
+}
+
+.submit-bar .hint-small {
+  max-width: 34rem;
+}
+
+.submit-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-width: 11rem;
+}
+
+.submit-btn:focus-visible {
+  outline: 2px solid #b6a8ff;
+  outline-offset: 2px;
+}
+
+.spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(255, 255, 255, 0.45);
+  border-top-color: #ffffff;
+  border-radius: 50%;
+  animation: sc-spin 0.7s linear infinite;
+}
+
+@keyframes sc-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Smart engine result panel — a result summary, not raw output. */
+.smart-result {
+  border-left: 3px solid var(--purple);
+  background: #fcfbff;
+}
+
+.smart-result h2 {
+  margin-bottom: 0.25rem;
+}
+
+/* Result actions wrap instead of overflowing on narrow cards. */
+.smart-result .form-actions {
+  flex-wrap: wrap;
+}
+
+.result-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 0.6rem;
+  margin: 0.9rem 0 0;
+}
+
+.result-row {
+  min-width: 0;
+  padding: 0.6rem 0.75rem;
+  background: #ffffff;
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+}
+
+.result-row dt {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  margin-bottom: 0.2rem;
+}
+
+.result-row dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--navy);
+  overflow-wrap: anywhere;
+}
+
+/* Mobile/tablet <=768: stack everything, full-width fields and CTA. */
+@media (max-width: 768px) {
+  .submit-form-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.2rem;
+  }
+
+  .submit-form .form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .submit-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .submit-btn {
+    width: 100%;
+  }
+
+  .file-field input[type="file"] {
+    padding: 0.7rem 0.6rem;
+  }
+}
+
+/* --- role dashboards (student portal + staff/admin overview) ------------------ */
+
+/* Student portal rhythm: one column, clear grouping, no stranded cards. */
+.portal-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-width: 1280px;
+  margin: 0 auto;
+}
+
+.portal-stack > div > h3 {
+  margin: 0 0 0.6rem;
+  color: var(--navy);
+  font-size: 1rem;
+}
+
+.portal-stack .welcome-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.portal-stack .welcome-card h1 {
+  margin: 0 0 0.25rem;
+  color: var(--navy);
+  font-size: 1.4rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.portal-stack .welcome-card p.muted {
+  margin: 0;
+  max-width: 46rem;
+  font-size: 0.9rem;
+}
+
+.eyebrow {
+  margin: 0 0 0.25rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--purple);
+}
+
+.report-cta {
+  flex-shrink: 0;
+}
+
+.portal-stack .quick-grid {
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+}
+
+/* KPI tiles (shared by the dashboards). */
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+
+/* Recent-complaint rows. */
+.portal-stack .card {
+  overflow: hidden;
+}
+
+.portal-stack .card .card-head {
+  padding: 0.8rem 1.1rem;
+}
+
+.portal-stack .recent-list li > button {
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.portal-stack .recent-main .cell-title {
+  font-weight: 600;
+  color: var(--navy);
+  overflow-wrap: anywhere;
+}
+
+.portal-stack .recent-main .mono {
+  font-size: 0.8rem;
+}
+
+.recent-date,
+.recent-sla {
+  white-space: nowrap;
+}
+
+.recent-sla {
+  color: var(--muted);
+}
+
+.recent-sla.late {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+/* "Campus help" callout. */
+.help-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  background: #ffffff;
+  border: 1px solid var(--card-border);
+  border-left: 3px solid var(--purple);
+  border-radius: var(--radius);
+  padding: 1rem 1.2rem;
+}
+
+.help-card h3 {
+  margin: 0 0 0.15rem;
+  color: var(--navy);
+  font-size: 1rem;
+}
+
+.help-card p {
+  margin: 0;
+  font-size: 0.88rem;
+}
+
+/* Staff / admin overview. */
+.dash-page > h3 {
+  margin: 1.25rem 0 0.6rem;
+  color: var(--navy);
+  font-size: 1rem;
+}
+
+.dash-page .row-click {
+  cursor: pointer;
+}
+
+.dash-page .row-click:hover td {
+  background: #f6f9fd;
+}
+
+.dash-page table.data .cell-title {
+  font-weight: 600;
+  color: var(--navy);
+}
+
+/* Responsive: KPIs wrap, rows stay readable, the page never scrolls sideways. */
+@media (max-width: 768px) {
+  .portal-stack {
+    gap: 1.1rem;
+    max-width: none;
+  }
+
+  .portal-stack .welcome-card {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .portal-stack .form-grid,
+  .stat-grid {
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 0.6rem;
+  }
+
+  .portal-stack .status-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .portal-stack .recent-list li > button {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+  }
+
+  .portal-stack .recent-meta {
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+
+  .recent-date,
+  .recent-sla {
+    white-space: normal;
+  }
+
+  .help-card {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .help-card .button {
+    width: 100%;
+  }
+}
+
+/* --- student dashboard (final SaaS layout) ------------------------------- */
+
+/* Page rhythm: spec padding only when the student dashboard is rendered. */
+.content:has(.portal-stack) {
+  padding: 26px 34px 40px;
+}
+
+/* A. Welcome / hero card. */
+.dsh-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  min-height: 140px;
+  padding: 28px 32px;
+  background: #ffffff;
+  border: 1px solid #e4e7ec;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(16, 24, 40, 0.06);
+}
+
+.dsh-hero-copy {
+  min-width: 0;
+}
+
+.dsh-eyebrow {
+  margin: 0 0 8px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--purple);
+}
+
+.dsh-hero h1 {
+  margin: 0 0 6px;
+  font-size: 26px;
+  line-height: 32px;
+  font-weight: 700;
+  color: #17203d;
+  letter-spacing: -0.3px;
+  overflow-wrap: anywhere;
+}
+
+.dsh-hero p {
+  margin: 0;
+  max-width: 650px;
+  font-size: 14px;
+  line-height: 22px;
+  color: #667085;
+}
+
+.dsh-cta {
+  flex-shrink: 0;
+  height: 46px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--purple);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 160ms ease;
+}
+
+.dsh-cta:hover {
+  background: #5746c2;
+}
+
+.dsh-cta:focus-visible {
+  outline: 2px solid #b6a8ff;
+  outline-offset: 2px;
+}
+
+/* B. KPI cards — real API values only. */
+.dsh-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.dsh-kpi {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 104px;
+  padding: 20px;
+  background: #ffffff;
+  border: 1px solid #e4e7ec;
+  border-top: 2px solid var(--purple);
+  border-radius: 12px;
+  box-shadow: 0 2px 6px rgba(16, 24, 40, 0.05);
+  min-width: 0;
+}
+
+.dsh-kpi.open {
+  border-top-color: #d97706;
+}
+
+.dsh-kpi.resolved {
+  border-top-color: #16803c;
+}
+
+.dsh-kpi.risk {
+  border-top-color: #d92d20;
+}
+
+.dsh-kpi-icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  border-radius: 10px;
+  background: #f0edff;
+  color: var(--purple);
+}
+
+.dsh-kpi.open .dsh-kpi-icon {
+  background: #fff4e5;
+  color: #d97706;
+}
+
+.dsh-kpi.resolved .dsh-kpi-icon {
+  background: #e8f7ee;
+  color: #16803c;
+}
+
+.dsh-kpi.risk .dsh-kpi-icon {
+  background: #fdecec;
+  color: #d92d20;
+}
+
+.dsh-kpi-label {
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: #667085;
+  overflow-wrap: anywhere;
+}
+
+.dsh-kpi-value {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 700;
+  color: #17203d;
+}
+
+/* C. Main content grid: Recent Complaints (65%) + SLA Deadlines (35%). */
+.dsh-main {
+  display: grid;
+  grid-template-columns: minmax(0, 65fr) minmax(0, 35fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.portal-stack .card.dsh-card {
+  padding: 0;
+  margin: 0;
+  border-color: #e4e7ec;
+  border-radius: 12px;
+  box-shadow: 0 2px 6px rgba(16, 24, 40, 0.05);
+  overflow: hidden;
+}
+
+.portal-stack .card.dsh-card .card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid #eef0f4;
+}
+
+.portal-stack .card.dsh-card .card-head h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: #17203d;
+}
+
+.portal-stack .card.dsh-card .card-head .link {
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.dsh-body {
+  padding: 4px 20px 8px;
+}
+
+.dsh-rows {
+  list-style: none;
+  margin: 0;
+  padding: 4px 20px 12px;
+}
+
+.dsh-rows li {
+  border-bottom: 1px solid #eef0f4;
+}
+
+.dsh-rows li:last-child {
+  border-bottom: 0;
+}
+
+.dsh-rows li > button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  min-height: 64px;
+  padding: 12px 0;
+  background: none;
+  border: 0;
+  text-align: left;
+  font-family: inherit;
+  color: #17203d;
+  cursor: pointer;
+}
+
+.dsh-rows li > button:hover .dsh-row-title {
+  color: var(--purple);
+}
+
+.dsh-rows li > button:focus-visible {
+  outline: 2px solid #b6a8ff;
+  outline-offset: 2px;
+}
+
+.dsh-row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.dsh-row-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #17203d;
+  overflow-wrap: anywhere;
+}
+
+.dsh-row-sub {
+  font-size: 12px;
+  color: #667085;
+  overflow-wrap: anywhere;
+}
+
+.dsh-row-meta {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.dsh-row-date,
+.dsh-row-sla {
+  font-size: 12px;
+  color: #667085;
+  white-space: nowrap;
+}
+
+.dsh-row-sla {
+  font-weight: 600;
+  color: #2563eb;
+}
+
+.dsh-row-sla.late {
+  color: #d92d20;
+}
+
+/* Badge palette scoped to the dashboard rows (existing .badge markup kept). */
+.dsh-rows .badge {
+  padding: 0.14rem 0.55rem;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 999px;
+}
+
+.dsh-rows .badge.st-submitted {
+  background: #eef4ff;
+  color: #2563eb;
+}
+
+.dsh-rows .badge.st-in_progress {
+  background: #fff4e5;
+  color: #d97706;
+}
+
+.dsh-rows .badge.st-resolved {
+  background: #e8f7ee;
+  color: #16803c;
+}
+
+.dsh-rows .badge.pr-critical {
+  background: #fdecec;
+  color: #d92d20;
+}
+
+/* SLA deadline card. */
+.dsh-sla-dot {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 9px;
+  border-radius: 50%;
+  background: #2563eb;
+}
+
+.dsh-sla-dot.soon {
+  background: #d97706;
+}
+
+.dsh-sla-dot.late {
+  background: #d92d20;
+}
+
+.dsh-sla-state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.dsh-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: #eef4ff;
+  color: #2563eb;
+}
+
+.dsh-pill.soon {
+  background: #fff4e5;
+  color: #d97706;
+}
+
+.dsh-pill.late {
+  background: #fdecec;
+  color: #d92d20;
+}
+
+.dsh-sla-remaining {
+  font-size: 11.5px;
+  color: #667085;
+  white-space: nowrap;
+}
+
+.dsh-caught-up {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 34px 20px;
+  text-align: center;
+}
+
+.dsh-caught-up-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #e8f7ee;
+  color: #16803c;
+}
+
+.dsh-caught-up strong {
+  font-size: 14px;
+  color: #17203d;
+}
+
+.dsh-caught-up p {
+  margin: 0;
+  font-size: 13px;
+  color: #667085;
+}
+
+/* D. Quick actions. */
+.dsh-quick {
+  margin-top: 4px;
+}
+
+.portal-stack .dsh-quick > h3 {
+  margin: 0 0 12px;
+  font-size: 17px;
+  font-weight: 700;
+  color: #17203d;
+}
+
+.dsh-quick-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.dsh-quick-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 82px;
+  padding: 16px;
+  background: #ffffff;
+  border: 1px solid #e4e7ec;
+  border-radius: 10px;
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+  min-width: 0;
+}
+
+.dsh-quick-card:hover {
+  border-color: #c9c1f2;
+  box-shadow: 0 2px 6px rgba(16, 24, 40, 0.06);
+}
+
+.dsh-quick-card:focus-visible {
+  outline: 2px solid #b6a8ff;
+  outline-offset: 2px;
+}
+
+.dsh-quick-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  border-radius: 10px;
+  background: #f0edff;
+  color: var(--purple);
+}
+
+.dsh-quick-copy {
+  min-width: 0;
+}
+
+.dsh-quick-copy strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  color: #17203d;
+  overflow-wrap: anywhere;
+}
+
+.dsh-quick-copy small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: #667085;
+  overflow-wrap: anywhere;
+}
+
+/* Responsive: tablet 2-up, mobile single column, never sideways. */
+@media (max-width: 1199px) {
+  .dsh-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dsh-quick-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 960px) {
+  .dsh-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .content:has(.portal-stack) {
+    padding: 16px;
+  }
+
+  .dsh-hero {
+    flex-direction: column;
+    align-items: stretch;
+    min-height: 0;
+    padding: 20px;
+    gap: 16px;
+  }
+
+  .dsh-cta {
+    width: 100%;
+  }
+
+  .dsh-kpis,
+  .dsh-quick-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dsh-rows li > button {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .dsh-row-meta {
+    justify-content: flex-start;
+  }
+
+  .dsh-sla-state {
+    align-items: flex-start;
+  }
+}
+
+/* --- responsive audit: shared component gaps -------------------------------- */
+/* Genuine gaps found by the whole-app responsive review: several classes used
+   in markup had no rules at all, and a few layouts needed a tablet breakpoint.
+   Page-specific blocks above are untouched. */
+
+/* Login: compact, centered panel instead of a card stretched to 1440px. */
+.login-shell {
+  display: flex;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 2.5rem 1rem;
+}
+
+.login-panel {
+  width: 100%;
+  max-width: 440px;
+}
+
+/* Shared list-filter controls (Staff Console filter bar + Audit filters).
+   These classes previously had no rules, so the controls rendered as raw
+   browser widgets jammed together. The flex basis pairs them comfortably on
+   tablets and stacks each one full-width on phones. */
+.input {
+  flex: 1 1 12rem;
+  min-width: 0;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid #c9d4e0;
+  border-radius: 8px;
+  background: #ffffff;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.88rem;
+}
+
+.input:focus {
+  outline: none;
+  border-color: var(--purple);
+  box-shadow: 0 0 0 3px var(--purple-tint);
+}
+
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+}
+
+/* Profile rows: label left / value right. The markup used these classes but
+   they had no rules, which mashed the label into the value at every width. */
+.profile-grid {
+  display: flex;
+  flex-direction: column;
+}
+
+.profile-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  min-width: 0;
+  padding: 0.55rem 0;
+  border-bottom: 1px solid #eef2f7;
+  font-size: 0.9rem;
+}
+
+.profile-row:last-child {
+  border-bottom: 0;
+}
+
+.profile-row span {
+  flex-shrink: 0;
+}
+
+.profile-row strong {
+  min-width: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+/* Tables without the .data class (Analytics x2, Audit, Staff Console list,
+   Staff workload) had no styles at all. Mirror the shared table look so cells
+   are readable and the table fills its card — wide content still scrolls
+   inside the existing .table-wrap, never the page. */
+table:not(.data) {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+table:not(.data) th {
+  text-align: left;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  border-bottom: 2px solid var(--card-border);
+  padding: 0.5rem 0.75rem;
+  white-space: nowrap;
+}
+
+table:not(.data) td {
+  padding: 0.65rem 0.75rem;
+  border-bottom: 1px solid #eef2f7;
+  vertical-align: middle;
+}
+
+table:not(.data) tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+table:not(.data) .mono {
+  font-family: Consolas, monospace;
+  font-size: 0.82rem;
+  color: var(--navy);
+  white-space: nowrap;
+}
+
+/* Complaint Details: stack before the right column gets cramped beside the
+   230px sidebar (~769-960px). Two columns remain from 961px up. */
+@media (max-width: 960px) {
+  .cd-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Phones: trim the page gutter so content uses the full viewport width
+   (the student dashboard already scopes its own equivalent 16px rule). */
+@media (max-width: 768px) {
+  .content {
+    padding: 1rem 16px 2.5rem;
+  }
+}
+
+/* --- desktop hamburger: collapse / restore the sidebar (>768px) ------------
+   Reuses the existing menuOpen state and .sidebar.open class — no new state,
+   no Layout.tsx change. menuOpen starts false, so desktop still loads with
+   the sidebar fully expanded; the first hamburger click collapses it (width
+   0 — the content takes the freed 230px) and the next click restores it.
+   The ranges never overlap: mobile behaviour lives only inside
+   @media (max-width: 768px) above and is unchanged. */
+@media (min-width: 769px) {
+  .sidebar {
+    transition:
+      width 200ms ease,
+      min-width 200ms ease,
+      padding 200ms ease,
+      border-width 200ms ease,
+      visibility 200ms ease;
+  }
+
+  /* `.open` here means "the hamburger has been used" → collapse the rail. */
+  .sidebar.open {
+    width: 0;
+    min-width: 0;
+    padding: 0;
+    border-right-width: 0;
+    overflow: hidden;
+    visibility: hidden;
+  }
+}
+
+/* --- login: single centred brand block ----------------------------------------
+   The redundant outer brand was removed from LoginPage.tsx; this styles the one
+   remaining in-card brand so it reads as the primary branding area. */
+.login-panel .auth-brand-small {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 1.1rem;
+  text-align: left;
+}
+
+.login-panel .auth-form {
+  text-align: center;
+}
+
+.login-panel .auth-form .field,
+.login-panel .auth-form .button {
+  text-align: left;
+}
+
+.login-panel .auth-switch {
+  margin-top: 0.9rem;
+  text-align: center;
+}
+
+/* --- complaint details: attachment picker -------------------------------------
+   The native "Choose File / No file chosen" widget is visually hidden but kept in
+   the DOM and focusable; the label is the visible control. */
+.cd-file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Keyboard users still get a visible focus ring on the visible control. */
+.cd-file-input:focus-visible + .cd-picker .cd-picker-btn {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.cd-picker {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  padding: 0.7rem 0.8rem;
+  border: 1px dashed #c9d4e0;
+  border-radius: 8px;
+  background: #fbfcfe;
+  min-width: 0;
+}
+
+.cd-picker-icon {
+  flex: 0 0 auto;
+  color: var(--purple);
+}
+
+.cd-picker-btn {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 0.9rem;
+  border: 1px solid var(--purple);
+  border-radius: 8px;
+  background: var(--purple);
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 160ms ease;
+}
+
+.cd-picker-btn:hover {
+  background: var(--navy-dark);
+  border-color: var(--navy-dark);
+}
+
+.cd-picker-hint {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.cd-picked {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.cd-picked-name {
+  color: var(--navy);
+  font-weight: 600;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.cd-picked-size {
+  color: var(--muted);
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+
+.cd-picker-clear {
+  flex: 0 0 auto;
+}
+
+/* Phones: the picker and its buttons stay inside the viewport. */
+@media (max-width: 768px) {
+  .cd-picker {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.5rem;
+  }
+
+  .cd-picker-icon {
+    display: none;
+  }
+
+  .cd-picker-btn {
+    justify-content: center;
+  }
+
+  .cd-picker .action-row .button {
+    width: 100%;
+    justify-content: center;
+  }
 }

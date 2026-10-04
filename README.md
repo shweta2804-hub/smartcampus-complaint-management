@@ -4,8 +4,9 @@
 
 A final-year B.Tech Cloud Computing project. A React + FastAPI + PostgreSQL platform where students, faculty, staff, PBL coordinators, department heads, and admins report, auto-classify, route, assign, track, resolve, and analyze college complaints — powered by an explainable **Smart Engine** and built on a **cloud-provider-independent** architecture.
 
-> **Status:** Phases 1–10 complete (architecture/setup, database, authentication, management layer, complaint management, storage + attachments, Smart Classification, Priority Engine, Routing + Staff Assignment, Duplicate Detection) as of 2026-08-30.
+> **Status:** Phases 1–19 complete (architecture/setup, database, authentication, management layer, complaint lifecycle, storage + attachments, deterministic Smart Engine, SLA + escalation, Redis + background worker, notifications, dashboards, analytics + audit, Docker/production hardening, first-cloud-deployment prep, monitoring + health checks, testing + security hardening) plus the role-aware React frontend demo, as of 2026-10-03.
 > Phases are implemented one at a time — see `DEVELOPMENT_PLAN.md` → "Phase Progress Log".
+> **Validated baseline:** 474 backend tests collected (473 passed, 1 skipped — the S3 live test skips when `TEST_S3_ENDPOINT` is unset), `tsc --noEmit` clean, `vite build` green, and six healthy Docker Compose services (`api`, `worker`, `db`, `redis`, `minio`, `frontend`).
 
 ## Highlights
 
@@ -22,13 +23,13 @@ A final-year B.Tech Cloud Computing project. A React + FastAPI + PostgreSQL plat
   - Email: `console` / `smtp` / HTTP provider behind `EmailService`
 - Event-driven background processing (notifications, SLA watchdog, escalation, analytics)
 - Dockerized local development with a single `docker compose up`
-- Real cloud deployment in **Semester 1**; Kubernetes, autoscaling, CI/CD in **Semester 2**
+- Planned cloud deployment target: **Oracle Cloud** (not yet deployed — see "Production / deployment notes"); Kubernetes, autoscaling, CI/CD in **Semester 2**
 
 ## Tech Stack
 
 | Layer        | Technology                                                              |
 | ------------ | ----------------------------------------------------------------------- |
-| Frontend     | React, Vite, TypeScript, Axios, React Router                             |
+| Frontend     | React, Vite, TypeScript — fetch-based API client, state-driven routing   |
 | Backend      | Python, FastAPI, SQLAlchemy 2, Alembic, Pydantic v2, Pydantic-Settings  |
 | Database     | PostgreSQL 16                                                            |
 | Message bus  | Redis (dev + Semester 1); SQS abstraction-ready                          |
@@ -37,7 +38,7 @@ A final-year B.Tech Cloud Computing project. A React + FastAPI + PostgreSQL plat
 | Worker       | Separate background process consuming queue events                        |
 | Testing      | Pytest + FastAPI `TestClient`; coverage for smart engine & API           |
 | Containers   | Docker, Docker Compose                                                    |
-| Cloud        | Oracle Cloud Always Free (primary) / Render (easiest) — see `CLOUD_DEPLOYMENT.md` |
+| Cloud        | Oracle Cloud Always Free (planned deployment target; not yet deployed)  |
 
 ## Repository Structure
 
@@ -53,19 +54,21 @@ smartcampus/
 │       ├── core/config.py          # env-driven settings (pydantic-settings)
 │       ├── db/                     # base (naming convention) · session · seed
 │       ├── models/                 # SQLAlchemy 2 ORM, one file per aggregate
-│       ├── api/v1/                 # routers (health/live now; more per phase)
-│       ├── worker/worker.py        # worker process skeleton (heartbeat)
-│       └── tests/                  # pytest suite (health, config, database)
+│       ├── api/v1/                 # routers (auth, users, complaints, SLA, analytics, ...)
+│       ├── worker/worker.py        # queue consumer + SLA sweep scheduler
+│       └── tests/                  # pytest suite (API, smart engine, DB, security)
 └── frontend/                       # React + Vite + TypeScript
     ├── Dockerfile · nginx/default.conf · package.json · tsconfig.json · vite.config.ts
-    └── src/                        # App.tsx, main.tsx, index.css (Phase 1 placeholder)
+    └── src/                        # App shell, Layout, role-aware pages (live API data)
 ```
 
-Planned-but-not-yet-created (phase-gated):
-`docker-compose.prod.yml` + `deploy/` (Phases 16-17),
-`CLOUD_DEPLOYMENT.md` (Phase 17).
+Created in later phases: `docker-compose.prod.yml` + `.env.production.example`
+(Phase 16 production overlay), the `scripts/` helper directory, and the dedicated
+one-shot `migrate` service. A standalone `CLOUD_DEPLOYMENT.md` is **not** part of
+the current repository — deployment notes live in this README and in the
+DEVELOPMENT_PLAN Phase Progress Log.
 
-## Current Status — Phase 10 complete
+## Current Status — Phases 1–19 complete (see the banner at the top; details for Phases 1–10 below, Phases 11–19 in `DEVELOPMENT_PLAN.md` → "Phase Progress Log")
 
 Phase 1 (2026-08-23):
 
@@ -80,7 +83,7 @@ Phase 2 (2026-08-23):
 - Full documented schema implemented as **SQLAlchemy 2 ORM models** (`app/models/`, one file per aggregate): 14 tables — roles, users, departments, complaint_categories, complaints, complaint_attachments, assignment_history, complaint_comments, complaint_status_history, sla_rules, notifications, duplicate_groups, audit_logs, refresh_tokens.
 - **UUID PKs** (`gen_random_uuid()` server default), **TIMESTAMPTZ** timestamps, native PG ENUM types (`smartstatus`, `smartpriority`, `smartseverity`), FKs with explicit delete behaviour, CHECK constraints, and hot-path indexes (incl. a partial index on active users per department).
 - **Alembic** wired to app settings: initial revision `469efd093aa6` creates enums + all tables + indexes + the `SC-YYYY-<seq>` ticket-number trigger; `upgrade head` / `downgrade base` verified against the Docker PostgreSQL.
-- The **API container runs `alembic upgrade head` on startup**, so a clean clone is migrated automatically.
+- Migrations are applied by a dedicated one-shot `migrate` service (Phase 16) that runs `alembic upgrade head`; `api` and `worker` wait for it to complete (`service_completed_successfully`) — the API does **not** run migrations on every startup.
 - Idempotent **seed framework** (`python -m app.db.seed`): 6 roles, 13 departments, 13 categories, 4 SLA rules.
 - Database tests added (`tests/test_db_migrations.py`, `tests/test_db_models.py`, `tests/test_db_seed.py`): schema after migration, migration round-trip, relationships, FK/uniqueness/CHECK enforcement, trigger, seed idempotency — they auto-skip when no PostgreSQL is reachable.
 
@@ -161,7 +164,7 @@ Prerequisites: Docker Desktop. Copying `.env` is optional (safe defaults are bak
 
 ```bash
 cp .env.example .env          # edit secrets as needed (optional)
-docker compose up --build     # api runs `alembic upgrade head` before serving
+docker compose up --build     # one-shot `migrate` service applies migrations, then api/worker start
 ```
 
 - Frontend: http://localhost:5173
@@ -191,8 +194,8 @@ See `DATABASE_SCHEMA.md` → "Implementation Status (Phase 2)" for the exact tab
 | `ARCHITECTURE.md`        | Full architecture, abstractions, smart engine, cloud topology |
 | `DEVELOPMENT_PLAN.md`    | Phase-by-phase plan (1–27), deliverables, acceptance criteria  |
 | `DATABASE_SCHEMA.md`     | Tables, relationships, enums, indexes, migrations               |
-| `API_DOCUMENTATION.md`   | Endpoint reference, RBAC matrix (auth + health; extended per phase) |
-| `CLOUD_DEPLOYMENT.md`    | Provider guides: Oracle Cloud, Render, AWS (created Phase 17)   |
+| `API_DOCUMENTATION.md`   | Endpoint reference + full RBAC matrix (Phases 1–19)             |
+| `docker-compose.prod.yml` | Production overlay: loopback-only ports, mandatory secrets       |
 
 ## Semester Split
 

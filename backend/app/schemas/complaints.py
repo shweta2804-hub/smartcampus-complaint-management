@@ -47,6 +47,12 @@ class ComplaintCreate(BaseModel):
     excluded from the schema (and any attempt to send one is a 422 because of
     ``extra="forbid"``), so there is no way to impersonate, self-classify,
     self-route, or stamp SLA fields at creation time.
+
+    ``category_id`` and ``department_id`` are both optional: when the reporter
+    leaves them blank the Phase 7 classifier and the Phase 9 routing engine
+    resolve the category and the department server-side, so the plain student
+    flow only needs title/description/location. An explicitly supplied
+    department always wins over automatic routing.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -56,7 +62,7 @@ class ComplaintCreate(BaseModel):
     category_id: uuid.UUID | None = None
     issue: str | None = Field(default=None, min_length=1, max_length=100)
     location: str | None = Field(default=None, min_length=1, max_length=120)
-    department_id: uuid.UUID
+    department_id: uuid.UUID | None = None
     severity: SmartSeverity = SmartSeverity.MEDIUM
     affected_users_count: int = Field(default=1, ge=1, le=1_000_000)
     priority: SmartPriority = SmartPriority.MEDIUM

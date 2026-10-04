@@ -550,3 +550,47 @@ class TestSlaReadEndpoint:
         complaint, _ = make_student_complaint(client, seeded_db, 'sla.getslauna@test.com')
         response = client.get(f'/api/v1/complaints/{complaint.id}/sla')
         assert response.status_code == 401, response.text
+# ---------------- SLA rule list RBAC ----------------
+
+
+class TestSlaRuleReadRbac:
+    """SLA rule rows are operational configuration.
+
+    Students never consume them (the complaint SLA panel uses
+    ``GET /complaints/{id}/sla``), so the rule list and the single-rule read
+    are restricted to STAFF / DEPARTMENT_HEAD / PBL_COORDINATOR / ADMIN.
+    """
+
+    def test_rule_list_requires_authentication(self, client, seeded_db):
+        assert client.get(SLA_RULES).status_code == 401
+
+    def test_rule_list_is_forbidden_for_student(self, client, seeded_db):
+        student = make_fast_user(seeded_db, email='sla.rules.student@example.com')
+        response = client.get(SLA_RULES, headers=auth_header(user_token(seeded_db, student)))
+        assert response.status_code == 403, response.text
+
+    def test_rule_list_allows_operational_roles(self, client, seeded_db):
+        for email, role_code, department_code in (
+            ('sla.rules.staff@example.com', 'STAFF', 'IT_PORTAL'),
+            ('sla.rules.head@example.com', 'DEPARTMENT_HEAD', 'IT_PORTAL'),
+            ('sla.rules.pbl@example.com', 'PBL_COORDINATOR', None),
+            ('sla.rules.admin@example.com', 'ADMIN', None),
+        ):
+            user = make_fast_user(seeded_db, email=email, role_code=role_code,
+                                  department_code=department_code)
+            response = client.get(SLA_RULES, headers=auth_header(user_token(seeded_db, user)))
+            assert response.status_code == 200, f'{role_code}: {response.text}'
+
+    def test_single_rule_read_is_forbidden_for_student(self, client, seeded_db):
+        rule = seeded_db.scalars(select(SlaRule)).first()
+        assert rule is not None
+        student = make_fast_user(seeded_db, email='sla.rules.one.student@example.com')
+        response = client.get(f'{SLA_RULES}/{rule.id}',
+                              headers=auth_header(user_token(seeded_db, student)))
+        assert response.status_code == 403, response.text
+
+    def test_student_can_still_read_their_complaint_sla(self, client, seeded_db):
+        """Least privilege must not remove the student-facing SLA panel."""
+        complaint, token = make_student_complaint(client, seeded_db, 'sla.rules.slaok@test.com')
+        response = client.get(f'{COMP_BASE}/{complaint.id}/sla', headers=auth_header(token))
+        assert response.status_code == 200, response.text

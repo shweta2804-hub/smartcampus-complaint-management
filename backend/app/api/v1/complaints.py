@@ -35,6 +35,7 @@ import uuid
 from datetime import datetime, timezone
 from decimal import Decimal
 from pathlib import Path
+from types import SimpleNamespace
 
 from fastapi import (
     APIRouter,
@@ -83,7 +84,11 @@ from app.schemas.complaints import (
     StatusHistoryOut,
     StatusUpdateRequest,
 )
-from app.services.assignment_service import assign_automatically, assign_manually
+from app.services.assignment_service import (
+    assign_automatically,
+    assign_manually,
+    route_complaint,
+)
 from app.services.notification_service import (
     notify_assigned,
     notify_comment_added,
@@ -156,6 +161,28 @@ def _ensure_manage(user: User, complaint: Complaint) -> None:
             status_code=status.HTTP_403_FORBIDDEN,
             detail="You do not have permission to perform this action.",
         )
+
+
+def _stamp_first_response(complaint: Complaint, actor: User, now: datetime) -> None:
+    """Record the first reporter-visible management response (first_response_at).
+
+    The column answers "how long until the reporter heard back?", so it is written
+    once -- at the earliest management action that is actually visible to the
+    reporter -- and later activity never overwrites it:
+
+    * a status transition (``PATCH /complaints/{id}/status``),
+    * a resolution (``POST /complaints/{id}/resolve``),
+    * a public (non-internal) comment written by a management user.
+
+    Bare assignment is internal dispatch, internal notes are hidden from the
+    reporter, and the reporter's own activity is not a staff response, so none of
+    those qualify. Callers pass the request's single :func:`_now` value.
+    """
+    if complaint.first_response_at is not None:
+        return  # already answered -- keep the original timestamp
+    if not _can_manage_complaint(actor, complaint):
+        return  # reporter / non-management activity is not a staff response
+    complaint.first_response_at = now
 
 
 def _apply_rbac_scope(user: User, stmt):
@@ -417,7 +444,6 @@ def create_complaint(
 ) -> ComplaintOut:
     """Create a complaint. The authenticated user is always the reporter."""
     _validate_category(db, payload.category_id)
-    department = _validate_department(db, payload.department_id)
 
     # Phase 7 â€” automatic classification only fills gaps. When the reporter
     # explicitly chose a category (payload.category_id), that choice always
@@ -444,6 +470,19 @@ def create_complaint(
             issue = classification.issue
         if location is None and classification is not None:
             location = classification.location
+
+    # Phase 9 - routing. An explicit department is honoured as given; when the
+    # reporter leaves it blank (the normal student flow) the Smart Engine routes
+    # the complaint through the category's configured default department and
+    # degrades to the seeded General (OTHER) department. No department is ever
+    # invented, and a missing/inactive target is a 409 from route_complaint.
+    routed_by_rule: str | None = None
+    if payload.department_id is not None:
+        department = _validate_department(db, payload.department_id)
+    else:
+        department, routed_by_rule, _routing_reason = route_complaint(
+            db, SimpleNamespace(category_id=category_id)
+        )
 
     # Phase 8 â€” priority calculation (gap-filling only). When the reporter
     # explicitly set a priority (payload.priority in model_fields_set), that
@@ -536,6 +575,9 @@ def create_complaint(
     if complaint.is_duplicate:
         # Phase 10: the audit trail also records the master incident link.
         create_values["duplicate_of"] = str(complaint.master_incident_id)
+    if routed_by_rule is not None:
+        # Phase 9: record how the department was chosen when it was automatic.
+        create_values["routed_by_rule"] = routed_by_rule
     _audit(
         db,
         user_id=current.id,
@@ -743,6 +785,7 @@ def update_status(
         request=request,
     )
     # Phase 13 — reporter (+assignee) learn about the move; reporter gets EMAIL.
+    _stamp_first_response(complaint, current, now)
     notify_status_changed(db, complaint, actor=current, new_status=payload.status.value)
     db.commit()
     db.refresh(complaint)
@@ -794,6 +837,7 @@ def resolve_complaint(
         request=request,
     )
     # Phase 13 — the reporter learns the complaint is resolved (+ EMAIL job).
+    _stamp_first_response(complaint, current, now)
     notify_status_changed(db, complaint, actor=current, new_status="RESOLVED")
     db.commit()
     db.refresh(complaint)
@@ -826,6 +870,10 @@ def add_comment(
         is_internal=payload.is_internal,
     )
     db.add(comment)
+    if not payload.is_internal:
+        # A public comment is the reporter's first sight of a staff reply; an
+        # internal note is invisible to them, so it never counts as a response.
+        _stamp_first_response(complaint, current, _now())
     db.flush()
     _audit(
         db,

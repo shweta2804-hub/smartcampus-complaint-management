@@ -94,7 +94,7 @@ audit_logs ───> users (actor, nullable)
 | password_hash    | VARCHAR(255)  | NOT NULL                | bcrypt                             |
 | role_id          | SMALLINT      | FK → roles.id NOT NULL  |                                    |
 | department_id    | UUID          | FK → departments.id NULL| staff/head/PBL assignment          |
-| skills           | JSONB         | DEFAULT '[]'            | staff category/skill tags          |
+| skills           | JSONB         | DEFAULT '[]'            | column exists from Phase 2; not used for assignment (assignment ignores skill tags) |
 | is_active        | BOOLEAN       | NOT NULL DEFAULT TRUE  | soft deactivate                    |
 | last_login_at    | TIMESTAMPTZ   | NULL                    |                                    |
 | created_at       | TIMESTAMPTZ   | NOT NULL DEFAULT now() |                                    |
@@ -152,7 +152,8 @@ audit_logs ───> users (actor, nullable)
 | master_incident_id    | UUID           | FK → complaints.id NULL      | set when duplicate                    |
 | sla_rule_id           | UUID           | FK → sla_rules.id NULL       | applied rule                          |
 | sla_due_at            | TIMESTAMPTZ    | NULL                         | computed from SLA rule                |
-| first_response_at     | TIMESTAMPTZ    | NULL                         | first staff action                    |
+| escalated_count       | INTEGER        | NOT NULL DEFAULT 0           | Phase 11 escalation counter           |
+| first_response_at     | TIMESTAMPTZ    | NULL                         | first reporter-visible staff response |
 | resolved_at           | TIMESTAMPTZ    | NULL                         |                                       |
 | feedback_rating       | SMALLINT       | NULL CHECK (1..5)            | reporter feedback                     |
 | created_at            | TIMESTAMPTZ    | NOT NULL DEFAULT now()      |                                       |
@@ -240,7 +241,7 @@ audit_logs ───> users (actor, nullable)
 | ------------ | ------------- | -------------------------- | ------------------------------ |
 | id           | UUID          | PK                         |                                |
 | user_id      | UUID          | FK → users.id NOT NULL     | recipient                      |
-| type         | VARCHAR(40)   | NOT NULL                   | COMPLAINT_ASSIGNED, SLA_WARNING, SLA_BREACHED, etc. |
+| type         | VARCHAR(40)   | NOT NULL                   | COMPLAINT_CREATED, STATUS_CHANGED, COMPLAINT_RESOLVED, COMPLAINT_ASSIGNED, COMPLAINT_ESCALATED, COMMENT_ADDED |
 | title        | VARCHAR(200)  | NOT NULL                   |                                |
 | body         | TEXT          | NOT NULL                   |                                |
 | complaint_id | UUID          | FK → complaints.id NULL    | context                        |

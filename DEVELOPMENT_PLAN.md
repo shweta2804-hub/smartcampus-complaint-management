@@ -168,7 +168,7 @@ After every phase:
 - **Files:** `api/v1/slas.py`, `services/sla_service.py`, `tests/test_sla.py`.
 - **DB changes:** `sla_rules` table seed (CRITICAL 4h, HIGH 12h, MEDIUM 24h, LOW 72h); `complaints.sla_due_at`, `escalated_count`.
 - **APIs:** `GET/POST/PATCH /sla-rules` (admin).
-- **Architecture fit:** deadline data is written by API; detection runs in the worker watchdog.
+- **Architecture fit:** deadline data is written by API; detection runs via the periodic `run_escalation_pass` sweep (worker `sla_escalation_sweep` job + on-demand ADMIN endpoint).
 - **Testing:** due-date math; unit tests for warning/breach transitions with frozen time.
 
 ### Phase 12 — Redis + Background Worker
@@ -200,10 +200,11 @@ After every phase:
 
 ### Phase 15 — Analytics + Audit Logs
 
-- **Goal:** admin analytics endpoints + audit-log capture and viewer.
-- **Files:** `api/v1/analytics.py`, `api/v1/audit_logs.py`, `services/analytics_service.py`, `services/audit_service.py`, `tests/test_analytics.py`.
+- **Goal:** analytics endpoints + audit-log capture and viewer.
+- **Files:** `api/v1/analytics.py`, `api/v1/audit.py`, `services/analytics_service.py`, `services/audit.py`, `schemas/analytics.py`, `schemas/audit.py`, `tests/test_analytics.py`, `tests/test_audit.py`.
 - **DB changes:** nothing new (aggregations over complaints); optional `daily_complaint_stats` snapshot table if queries are slow.
-- **APIs:** `GET /analytics/summary`, `/by-department`, `/by-category`, `/trends`, `/sla-compliance`, `/staff-workload`, `/recurring-locations`; `GET /audit-logs`.
+- **APIs:** `GET /analytics/overview` (`days=1..90`); `GET /audit` (`action`/`entity_id` filters + pagination).
+- **RBAC:** `GET /analytics/overview` is **DEPARTMENT_HEAD + ADMIN only** — `STUDENT`, `FACULTY`, `STAFF` and `PBL_COORDINATOR` receive **403**. This matches the frontend Analytics nav item, which is rendered only for those two roles. `GET /audit` is ADMIN (all rows) or role/complaint-scoped for other authenticated roles.
 - **Architecture fit:** data-driven decisions for college management (e.g., "D204 → 47 complaints").
 - **Testing:** seeded dataset → expected aggregates; audit rows created on mutations.
 

@@ -1,6 +1,7 @@
-// Analytics page (Phase 15) — renders GET /analytics/overview for the signed-in
-// role (student: own, staff: department, admin: campus-wide). Plain tables and
-// CSS-width bars only — no chart library, no mock data.
+// Analytics page (Phase 15) — renders GET /analytics/overview for DEPARTMENT_HEAD
+// (department-scoped) and ADMIN (campus/system-wide). STUDENT/FACULTY/STAFF/
+// PBL_COORDINATOR are denied by the backend (403). Plain tables and CSS-width
+// bars only — no chart library, no mock data.
 
 import { useEffect, useState } from "react";
 

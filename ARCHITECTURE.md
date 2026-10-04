@@ -167,7 +167,7 @@ DUPLICATE_SIMILARITY_THRESHOLD=0.55
 
 ### 6.5 Event catalogue
 
-`COMPLAINT_CREATED`, `COMPLAINT_CLASSIFIED`, `COMPLAINT_ASSIGNED`, `COMPLAINT_STATUS_CHANGED`, `SLA_WARNING`, `SLA_BREACHED`, `COMPLAINT_ESCALATED`, `COMPLAINT_RESOLVED`, `NOTIFICATION_GENERATED`, `ANALYTICS_REFRESHED`.
+`COMPLAINT_CREATED`, `STATUS_CHANGED`, `COMPLAINT_RESOLVED`, `COMPLAINT_ASSIGNED`, `COMPLAINT_ESCALATED`, `COMMENT_ADDED` — the six notification types actually implemented (`backend/app/models/notification.py`, `backend/app/services/notification_service.py`). No `SLA_WARNING` / `SLA_BREACHED` types exist.
 
 Only sensible things are async — blocking work (classify, priority, routing) runs inside the request in Semester 1; notifications, SLA watchdog, escalations and analytics refresh are queued.
 
@@ -231,25 +231,22 @@ Default fallback: the category's `default_department_id`. The mapping table ship
 
 Rules-based staff pick:
 
-1. Candidates = active staff in the routed department.
-2. Filter by category skill match (skill tags on staff) when available.
-3. Sort by ascending **active open workload** (open assigned complaints), then by least-recently-assigned.
-4. Pick the first; create an `assignment_history` row with `assignment_type=AUTO`.
+1. Candidates = active STAFF users in the routed department.
+2. Sort by ascending **open workload** (open, non-terminal assigned complaints), then by smallest user id (stable tie-break).
+3. Pick the first; create an `assignment_history` row with `assignment_type=AUTO`.
 
-Everything the API layer does is call the engines through a thin `ComplaintWorkflowService` that sequences **classify → prioritize → route → assign → notify**
+The API layer orchestrates the engines through the service layer (`backend/app/services/assignment_service.py` for route/assign, `notification_service.py` for notify, `sla_service.py` for SLA/escalation) in the sequence **classify → prioritize → route → assign → notify**. There is no class named `ComplaintWorkflowService` in the codebase.
 
 ## 8. SLA & Escalation
 
 - `sla_rules` rows: `{priority, resolve_within_hours, warning_at_pct (e.g. 0.8), escalate_after_hours, escalation_target_role}`. Category-specific overrides allowed.
 - On classification, `complaints.sla_due_at = now + resolve_within_hours`.
-- The **worker watchdog** (every 60 s, a scheduler loop in the worker process) scans:
-  - `≥ warning_at` of deadline → publish `SLA_WARNING` → notify assignee + dept head.
-  - `now > sla_due_at` → publish `SLA_BREACHED` → escalate: assign higher role/head, bump status to `ESCALATED`, notify chain, audit-log.
+- Periodic escalation sweep (`run_escalation_pass` in `backend/app/services/sla_service.py`, also wired as the worker `sla_escalation_sweep` job in `backend/app/worker/jobs.py` and exposed on demand via `POST /sla-rules/run-escalation-pass`): evaluates every open, SLA-stamped complaint in deterministic `(ticket_number, id)` order and escalates those whose escalation window is due (assign higher role/head, bump status to `ESCALATED`, emit a `COMPLAINT_ESCALATED` notification, audit-log). SLA state itself (`NO_SLA` / `ON_TRACK` / `WARNING` / `BREACHED` / `RESOLVED_OK` / `RESOLVED_LATE`) is computed, never stored as a column. No `SLA_WARNING` / `SLA_BREACHED` notification types exist.
 - All thresholds come from the DB/config — **no hardcoded SLA values in code**.
 
 ## 9. Security Architecture
 
-- bcrypt password hashing; JWT access (short-lived) + refresh tokens (DB-backed, revocable) — sem 1 access token initially, refresh in hardening phase.
+- bcrypt password hashing; short-lived JWT access tokens + opaque DB-backed refresh tokens with **rotation** (each refresh consumes the presented token and issues a new one; replay of a consumed token is rejected). This is implemented in Phase 3 and reinforced by the Phase 19 hardening tests.
 - RBAC dependency factories: `require_roles(["ADMIN", ...])` on every route; object-level checks (a student may only see their own complaints).
 - Input validation via Pydantic schemas on every endpoint; attachment validation (extension allowlist, size head limit, content sniff, sha256 recorded).
 - CORS restricted to configured origins; `X-Content-Type-Options`, security headers via middleware.
@@ -262,7 +259,7 @@ Everything the API layer does is call the engines through a thin `ComplaintWorkf
 ```
 Student submits (title, description, category?, attachments)
   → POST /api/v1/complaints
-  → ComplaintWorkflowService (sync):
+  → request pipeline (sync, in `backend/app/api/v1/complaints.py` + services):
        classify        → category, issue, location, confidence
        prioritize      → priority, score, explanation
        route           → department
@@ -272,7 +269,7 @@ Student submits (title, description, category?, attachments)
   → publish COMPLAINT_ASSIGNED / COMPLAINT_CREATED
 Worker:
   → notification handler → in-app (+ email) notifications
-  → watchdog (60s) → SLA_WARNING / SLA_BREACHED → escalate → notify chain
+  → periodic `run_escalation_pass` (`sla_escalation_sweep` job) → escalate due complaints → `COMPLAINT_ESCALATED` notify chain
 Staff:
   → accept → status IN_PROGRESS
   → add resolution notes (internal comments)
@@ -342,9 +339,9 @@ Nothing in `app/` needs to change: `QUEUE_PROVIDER=sqs`, `STORAGE_PROVIDER=s3` a
 
 ## 14. Monitoring, Logging & Health
 
-- `GET /api/v1/health/live` (process up) and `GET /api/v1/health/ready` (DB + Redis + storage reachable).
-- Structured JSON logs (request id, user id, latency) to stdout; collected by Docker / OCI Logging / Render dashboard.
-- Python `structlog`/stdlib logger adapter; slow-query and DB pool metrics via `/metrics` (Prometheus format) added in Phase 18.
+- `GET /api/v1/health/live` (public liveness probe — process up) and `GET /api/v1/health/queue` (public queue probe — Redis reachability + pending-job count, `backend/app/api/v1/health.py`). No `/health/ready` and no `/metrics` endpoint exist.
+- Structured JSON logs (request id, user id, latency) to stdout; collected by Docker / OCI Logging in cloud deployments.
+- Logging middleware plus request-id/user-id context; no `/metrics` (Prometheus) endpoint is implemented.
 - Versioned diagnostics endpoint + decoupled component status cards in the Admin "System Health" page.
 
 ## 15. Migration Path S1 → S2

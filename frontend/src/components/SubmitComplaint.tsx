@@ -3,7 +3,7 @@
 // attachment, then displays the REAL backend results: category, priority,
 // department, duplicate detection and assignment status.
 
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 
 import * as api from "../api/complaints";
 import type { Complaint, Priority, Severity } from "../api/complaints";
@@ -25,6 +25,8 @@ export function SubmitComplaint({ onNavigate }: { onNavigate: (page: PageKey) =>
   const [affected, setAffected] = useState("1");
   const [file, setFile] = useState<File | null>(null);
 
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -36,6 +38,12 @@ export function SubmitComplaint({ onNavigate }: { onNavigate: (page: PageKey) =>
     void listCategories().then(setCategories).catch(() => setCategories([]));
   }, []);
 
+  /** Clears the chosen attachment (state + the native input value). */
+  function clearFile(): void {
+    setFile(null);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  }
+
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     setError(null);
@@ -45,6 +53,10 @@ export function SubmitComplaint({ onNavigate }: { onNavigate: (page: PageKey) =>
     }
     if (description.trim().length < 20) {
       setError("Description must be at least 20 characters.");
+      return;
+    }
+    if (!location.trim()) {
+      setError("Location is required - tell us where the problem is.");
       return;
     }
     setBusy(true);
@@ -83,22 +95,35 @@ export function SubmitComplaint({ onNavigate }: { onNavigate: (page: PageKey) =>
     <>
       <div className="page-head">
         <div>
-          <h1>Submit a complaint</h1>
+          <h1>Submit a Complaint</h1>
           <p className="muted">
-            Optional fields can be left blank — the SmartCampus engine fills them in
-            automatically.
+            Describe the problem — SmartCampus classifies the category, routes it to the right
+            department and assesses the priority automatically.
           </p>
         </div>
       </div>
 
-      {created ? <SmartResultPanel complaint={created} onNavigate={onNavigate} /> : undefined}
+      {created ? (
+        <div className="submit-success">
+          <Alert kind="success">
+            Complaint submitted — ticket <strong className="mono">{created.ticket_number}</strong>{" "}
+            was created and processed by the SmartCampus engine.
+          </Alert>
+          <SmartResultPanel complaint={created} onNavigate={onNavigate} />
+        </div>
+      ) : undefined}
 
-      <form className="card" onSubmit={handleSubmit}>
-        <h2>Complaint details</h2>
+      <form className="card submit-form" onSubmit={handleSubmit}>
+        <div className="submit-form-head">
+          <h2>What is the problem?</h2>
+          <span className="hint-small">
+            <span className="req">*</span> Required
+          </span>
+        </div>
         {error ? <Alert kind="error">{error}</Alert> : undefined}
 
         <label className="field">
-          Title
+          <span className="field-label">Title <span className="req">*</span></span>
           <input
             value={title}
             onChange={(e) => setTitle(e.target.value)}
@@ -106,60 +131,38 @@ export function SubmitComplaint({ onNavigate }: { onNavigate: (page: PageKey) =>
             maxLength={200}
             required
           />
+          <span className="hint-small">Minimum 8 characters — a short summary of the problem.</span>
         </label>
 
         <label className="field">
-          Description
+          <span className="field-label">Description <span className="req">*</span></span>
           <textarea
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder="Describe the problem, when it started and where exactly it occurs…"
+            placeholder="Describe the problem, when it started and where exactly it occurs..."
             rows={5}
             maxLength={4000}
             required
           />
-          <span className="hint">Minimum 20 characters — details help the classifier.</span>
+          <span className="hint-small">
+            Minimum 20 characters — details help the classifier and the priority engine.
+          </span>
         </label>
 
         <div className="form-grid">
           <label className="field">
-            Category <span className="hint-small">(optional — auto-classified if blank)</span>
-            <select className="field-select" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
-              <option value="">Let the system classify</option>
-              {categories.map((category) => (
-                <option key={category.id} value={category.id}>
-                  {category.name}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="field">
-            Department <span className="hint-small">(optional — auto-routed)</span>
-            <select className="field-select" value={departmentId} onChange={(e) => setDepartmentId(e.target.value)}>
-              <option value="">Let the system route</option>
-              {departments.map((department) => (
-                <option key={department.id} value={department.id}>
-                  {department.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-
-        <div className="form-grid">
-          <label className="field">
-            Location
+            <span className="field-label">Location <span className="req">*</span></span>
             <input
               value={location}
               onChange={(e) => setLocation(e.target.value)}
               placeholder="e.g. Hostel Block C, Room 204"
               maxLength={120}
+              required
             />
           </label>
 
           <label className="field">
-            Affected users
+            <span className="field-label">Affected users</span>
             <input
               type="number"
               min={1}
@@ -167,40 +170,110 @@ export function SubmitComplaint({ onNavigate }: { onNavigate: (page: PageKey) =>
               value={affected}
               onChange={(e) => setAffected(e.target.value)}
             />
-            <span className="hint">10+ adds scale points to the priority score.</span>
-          </label>
-
-          <label className="field">
-            Priority <span className="hint-small">(optional — auto-scored)</span>
-            <select className="field-select" value={priority} onChange={(e) => setPriority(e.target.value as "" | Priority)}>
-              <option value="">Let the engine decide</option>
-              <option value="LOW">LOW</option>
-              <option value="MEDIUM">MEDIUM</option>
-              <option value="HIGH">HIGH</option>
-              <option value="CRITICAL">CRITICAL</option>
-            </select>
-          </label>
-
-          <label className="field">
-            Severity <span className="hint-small">(optional)</span>
-            <select className="field-select" value={severity} onChange={(e) => setSeverity(e.target.value as "" | Severity)}>
-              <option value="">MEDIUM (default)</option>
-              <option value="LOW">LOW</option>
-              <option value="MEDIUM">MEDIUM</option>
-              <option value="HIGH">HIGH</option>
-              <option value="CRITICAL">CRITICAL</option>
-            </select>
+            <span className="hint-small">10+ adds scale points to the priority score.</span>
           </label>
         </div>
 
-        <label className="field">
-          Attachment <span className="hint-small">(optional — jpg/png/pdf/txt/csv, max 10 MB)</span>
-          <input type="file" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-        </label>
+        <details className="advanced">
+          <summary className="hint-small">Advanced - all optional</summary>
+          <p className="hint-small">
+            Leave these blank and the SmartCampus engine will classify the category, route to the
+            right department and score the priority automatically.
+          </p>
+          <div className="form-grid" style={{ marginTop: "0.9rem" }}>
+            <label className="field">
+              <span className="field-label">Category</span>{" "}
+              <span className="hint-small">(auto-classified if blank)</span>
+              <select className="field-select" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+                <option value="">Let the system classify</option>
+                {categories.map((category) => (
+                  <option key={category.id} value={category.id}>
+                    {category.name}
+                  </option>
+                ))}
+              </select>
+            </label>
 
-        <div className="form-actions">
-          <button className="button" type="submit" disabled={busy}>
-            {busy ? (uploading ? "Uploading attachment…" : "Submitting…") : "Submit complaint"}
+            <label className="field">
+              <span className="field-label">Department</span>{" "}
+              <span className="hint-small">(auto-routed if blank)</span>
+              <select className="field-select" value={departmentId} onChange={(e) => setDepartmentId(e.target.value)}>
+                <option value="">Let the system route</option>
+                {departments.map((department) => (
+                  <option key={department.id} value={department.id}>
+                    {department.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="field">
+              <span className="field-label">Priority</span>{" "}
+              <span className="hint-small">(auto-scored if blank)</span>
+              <select className="field-select" value={priority} onChange={(e) => setPriority(e.target.value as "" | Priority)}>
+                <option value="">Let the engine decide</option>
+                <option value="LOW">LOW</option>
+                <option value="MEDIUM">MEDIUM</option>
+                <option value="HIGH">HIGH</option>
+                <option value="CRITICAL">CRITICAL</option>
+              </select>
+            </label>
+
+            <label className="field">
+              <span className="field-label">Severity</span>{" "}
+              <span className="hint-small">(optional)</span>
+              <select className="field-select" value={severity} onChange={(e) => setSeverity(e.target.value as "" | Severity)}>
+                <option value="">MEDIUM (default)</option>
+                <option value="LOW">LOW</option>
+                <option value="MEDIUM">MEDIUM</option>
+                <option value="HIGH">HIGH</option>
+                <option value="CRITICAL">CRITICAL</option>
+              </select>
+            </label>
+          </div>
+        </details>
+
+        <div className="field">
+          <span className="field-label">
+            Attachment{" "}
+            <span className="optional">(optional — jpg, png, pdf, txt, csv · max 10 MB)</span>
+          </span>
+          <div className="file-field">
+            <input
+              ref={fileInputRef}
+              type="file"
+              aria-label="Attachment file"
+              accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.txt,.csv"
+              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+            />
+            {file ? (
+              <div className="file-picked">
+                <span className="file-name">{file.name}</span>
+                <span className="muted">{Math.max(1, Math.round(file.size / 1024))} KB</span>
+                <button type="button" className="link" onClick={clearFile}>
+                  Remove
+                </button>
+              </div>
+            ) : (
+              <span className="hint-small">No file selected — attachments are optional.</span>
+            )}
+          </div>
+        </div>
+
+        <div className="submit-bar">
+          <p className="hint-small">
+            On submit the engine classifies the category, scores the priority, checks for duplicates
+            and routes the ticket to the right department.
+          </p>
+          <button className="button submit-btn" type="submit" disabled={busy} aria-busy={busy}>
+            {busy ? (
+              <>
+                <span className="spinner" aria-hidden="true" />
+                {uploading ? "Uploading attachment…" : "Submitting…"}
+              </>
+            ) : (
+              "Submit Complaint"
+            )}
           </button>
         </div>
       </form>

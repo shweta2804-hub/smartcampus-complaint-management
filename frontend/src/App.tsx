@@ -56,7 +56,7 @@ function AppShell() {
     case "dashboard":
       // Phase 14: one role-aware dashboard — the component selects
       // /dashboard/student, /dashboard/staff or /dashboard/admin by role.
-      content = <Dashboard onOpenComplaint={openComplaint} />;
+      content = <Dashboard onOpenComplaint={openComplaint} onNavigate={navigate} />;
       break;
     case "submit":
       content = <SubmitComplaint onNavigate={navigate} />;
@@ -86,7 +86,7 @@ function AppShell() {
       content = <ReferenceDataSection />;
       break;
     case "notifications":
-      content = <NotificationsPage />;
+      content = <NotificationsPage onOpenComplaint={openComplaint} />;
       break;
     case "profile":
       content = <ProfilePage />;

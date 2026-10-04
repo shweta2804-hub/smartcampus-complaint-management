@@ -9,8 +9,37 @@ import {
   type ComplaintStatus,
   type Priority,
 } from "../api/complaints";
-import { Alert, ComplaintTable, EmptyState, Loading } from "./ui";
+import { Alert, EmptyState, Loading, StatCard, formatDate, priorityBadge, slaDueCell, statusBadge } from "./ui";
 import type { PageKey } from "./Layout";
+
+// --- list helpers (derived only from fields the list API already returns) --------
+
+function isClosed(complaint: Complaint): boolean {
+  return (
+    complaint.status === "RESOLVED" ||
+    complaint.status === "CLOSED" ||
+    complaint.status === "REJECTED"
+  );
+}
+
+function isOverdue(complaint: Complaint): boolean {
+  return (
+    !isClosed(complaint) &&
+    !!complaint.sla_due_at &&
+    new Date(complaint.sla_due_at).getTime() < Date.now()
+  );
+}
+
+/** Open tickets that are late, escalated or high/critical priority. */
+function needsAttention(complaint: Complaint): boolean {
+  if (isClosed(complaint)) return false;
+  return (
+    isOverdue(complaint) ||
+    complaint.status === "ESCALATED" ||
+    complaint.priority === "HIGH" ||
+    complaint.priority === "CRITICAL"
+  );
+}
 
 const STATUSES: ComplaintStatus[] = [
   "SUBMITTED",
@@ -32,6 +61,7 @@ export function MyComplaints({
   onNavigate: (page: PageKey) => void;
 }): ReactNode {
   const [items, setItems] = useState<Complaint[]>([]);
+  const [total, setTotal] = useState(0);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
@@ -45,6 +75,7 @@ export function MyComplaints({
       .then((page) => {
         if (!cancelled) {
           setItems(page.items);
+          setTotal(page.total);
           setState("ready");
         }
       })
@@ -73,28 +104,57 @@ export function MyComplaints({
       .sort((a, b) => b.created_at.localeCompare(a.created_at));
   }, [items, search, status, priority]);
 
+  const summary = useMemo(
+    () => ({
+      total: items.length,
+      open: items.filter((c) => !isClosed(c)).length,
+      resolved: items.filter((c) => c.status === "RESOLVED" || c.status === "CLOSED").length,
+      attention: items.filter(needsAttention).length,
+    }),
+    [items],
+  );
+
+  const hasFilters = Boolean(search.trim() || status || priority);
+
+  function clearFilters(): void {
+    setSearch("");
+    setStatus("");
+    setPriority("");
+  }
+
   return (
     <>
-      <div className="page-head">
+      <div className="page-head mc-head">
         <div>
           <h1>My Complaints</h1>
-          <p className="muted">Every complaint you have submitted, newest first.</p>
+          <p className="muted">
+            Track the complaints you have submitted and their current status.
+          </p>
         </div>
         <button className="button" onClick={() => onNavigate("submit")}>
-          Submit Complaint
+          Report a Complaint
         </button>
       </div>
 
-      <section className="card">
-        <div className="filter-row">
+      <section className="stats-grid">
+        <StatCard label="Total" value={summary.total} />
+        <StatCard label="Open" value={summary.open} variant="accent" />
+        <StatCard label="Needs attention" value={summary.attention} variant="warning" />
+        <StatCard label="Resolved" value={summary.resolved} variant="success" />
+      </section>
+
+      <section className="card mc-list">
+        <div className="mc-filters">
           <input
-            className="input grow"
+            className="mc-input"
             placeholder="Search by title or ticket number…"
+            aria-label="Search complaints"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
           <select
-            className="input"
+            className="mc-select"
+            aria-label="Filter by status"
             value={status}
             onChange={(event) => setStatus(event.target.value as ComplaintStatus | "")}
           >
@@ -106,7 +166,8 @@ export function MyComplaints({
             ))}
           </select>
           <select
-            className="input"
+            className="mc-select"
+            aria-label="Filter by priority"
             value={priority}
             onChange={(event) => setPriority(event.target.value as Priority | "")}
           >
@@ -117,6 +178,11 @@ export function MyComplaints({
               </option>
             ))}
           </select>
+          {hasFilters ? (
+            <button type="button" className="link" onClick={clearFilters}>
+              Clear filters
+            </button>
+          ) : undefined}
         </div>
 
         {state === "loading" ? (
@@ -124,20 +190,86 @@ export function MyComplaints({
         ) : state === "error" ? (
           <Alert kind="error">{error}</Alert>
         ) : filtered.length === 0 ? (
-          <EmptyState
-            title={items.length === 0 ? "No complaints yet" : "No complaints match your filters"}
-            hint={
-              items.length === 0
-                ? "Submit your first complaint from the sidebar."
-                : "Try clearing the search or filters."
-            }
-          />
+          <>
+            <EmptyState
+              title={items.length === 0 ? "No complaints yet" : "No complaints match your filters"}
+              hint={
+                items.length === 0
+                  ? "Your submitted complaints will appear here."
+                  : "Try clearing the search or filters."
+              }
+            />
+            <div className="mc-empty-actions">
+              {items.length === 0 ? (
+                <button className="button" onClick={() => onNavigate("submit")}>
+                  Report a Complaint
+                </button>
+              ) : (
+                <button type="button" className="button secondary" onClick={clearFilters}>
+                  Clear filters
+                </button>
+              )}
+            </div>
+          </>
         ) : (
           <>
-            <p className="muted result-count">
-              {filtered.length} of {items.length} complaints
+            <p className="muted mc-count">
+              Showing {filtered.length} of {total || items.length} complaints
             </p>
-            <ComplaintTable items={filtered} onOpen={onOpenComplaint} />
+            <div className="table-wrap">
+              <table className="data mc-table">
+                <thead>
+                  <tr>
+                    <th>Ticket</th>
+                    <th>Complaint</th>
+                    <th>Location</th>
+                    <th>Category</th>
+                    <th>Priority</th>
+                    <th>Status</th>
+                    <th>SLA due</th>
+                    <th>Created</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtered.map((complaint) => (
+                    <tr
+                      key={complaint.id}
+                      className="clickable"
+                      onClick={() => onOpenComplaint(complaint)}
+                    >
+                      <td className="mono" data-label="Ticket">
+                        {complaint.ticket_number}
+                        {complaint.is_duplicate ? (
+                          <span className="badge duplicate">duplicate</span>
+                        ) : undefined}
+                      </td>
+                      <td className="mc-title" data-label="Complaint">
+                        {complaint.title}
+                      </td>
+                      <td data-label="Location">{complaint.location ?? "—"}</td>
+                      <td data-label="Category">{complaint.category?.name ?? "Pending"}</td>
+                      <td data-label="Priority">{priorityBadge(complaint.priority)}</td>
+                      <td data-label="Status">{statusBadge(complaint.status)}</td>
+                      <td className="mc-cell-date" data-label="SLA due">{slaDueCell(complaint)}</td>
+                      <td className="mc-cell-date" data-label="Created">{formatDate(complaint.created_at)}</td>
+                      <td className="mc-action" data-label="Action">
+                        <button
+                          type="button"
+                          className="button small"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            onOpenComplaint(complaint);
+                          }}
+                        >
+                          View
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </>
         )}
       </section>

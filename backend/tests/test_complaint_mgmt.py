@@ -165,7 +165,6 @@ def test_create_complaint_unauthenticated_rejected(client, seeded_db):
         {"title": "   "},
         {"description": None},
         {"description": "  "},
-        {"department_id": None},
     ],
 )
 def test_create_complaint_required_fields_validated(client, seeded_db, overrides):
@@ -191,6 +190,43 @@ def test_create_complaint_invalid_department_rejected(client, seeded_db):
     payload = create_payload(seeded_db, department_id=str(uuid.uuid4()))
     response = client.post(CP, json=payload, headers=auth_header(token))
     assert response.status_code == 422
+
+
+def test_create_complaint_without_department_routes_via_category(client, seeded_db):
+    """Blank department -> Phase 9 routing uses the category's department."""
+    user = make_fast_user(seeded_db, email="comp.autroute@campus.edu")
+    token = user_token(seeded_db, user)
+
+    payload = create_payload(
+        seeded_db,
+        department_id=None,  # dropped by the helper: the student flow omits it
+        category_id=str(cat_id(seeded_db, "IT_PORTAL")),
+    )
+    assert "department_id" not in payload
+
+    response = client.post(CP, json=payload, headers=auth_header(token))
+
+    assert response.status_code == 201, response.text
+    body = response.json()
+    assert body["department"]["code"] == "IT_PORTAL"
+
+
+def test_create_complaint_without_department_or_category_is_routed(client, seeded_db):
+    """The plain student flow: no category, no department -> engine routes."""
+    user = make_fast_user(seeded_db, email="comp.autroute2@campus.edu")
+    token = user_token(seeded_db, user)
+
+    payload = create_payload(seeded_db, department_id=None)
+    assert "department_id" not in payload
+
+    response = client.post(CP, json=payload, headers=auth_header(token))
+
+    assert response.status_code == 201, response.text
+    body = response.json()
+    assert body["ticket_number"].startswith("SC-")
+    # A real, active department was resolved by the routing engine.
+    assert body["department"]["code"]
+    assert body["department"]["id"] == str(dept_id(seeded_db, body["department"]["code"]))
 
 
 @pytest.mark.parametrize("bad_priority", ["URGENT", "CRITICALISH"])

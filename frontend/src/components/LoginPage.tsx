@@ -1,4 +1,4 @@
-// Login screen — institutional SmartCampus look (blue brand panel + form card).
+// Login screen — compact modern college portal card.
 
 import { useState, type FormEvent, type ReactNode } from "react";
 
@@ -17,13 +17,16 @@ export function LoginPage(): ReactNode {
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     setError(null);
-    // Client-side validation first — instant, cheap feedback.
     if (!/^\S+@\S+\.\S+$/.test(email.trim())) {
       setError("Please enter a valid email address.");
       return;
     }
     if (password.length < 8) {
       setError("Password must be at least 8 characters.");
+      return;
+    }
+    if (mode === "register" && fullName.trim().length < 2) {
+      setError("Please enter your full name.");
       return;
     }
     setBusy(true);
@@ -42,48 +45,20 @@ export function LoginPage(): ReactNode {
 
   return (
     <div className="login-shell">
-      <aside className="login-brand">
-        <div className="brand">
-          <div className="brand-mark">SC</div>
-          <div>
-            <div className="brand-name">SmartCampus</div>
-            <div className="brand-sub">Complaint Management System</div>
-          </div>
-        </div>
-        <p className="login-tagline">
-          One portal for every campus complaint — classified, prioritised and routed to
-          the right department automatically.
-        </p>
-        <ul className="login-points">
-          <li>Smart category classification</li>
-          <li>Deterministic priority scoring</li>
-          <li>Duplicate detection</li>
-          <li>Workload-based staff assignment</li>
-        </ul>
-      </aside>
-
       <main className="login-panel">
         <form className="card auth-form" onSubmit={handleSubmit}>
-          <h1>{mode === "login" ? "Sign in" : "Create account"}</h1>
-          <p className="card-sub">
-            {mode === "login"
-              ? "Use your institute email to continue."
-              : "Students can self-register with their institute email."}
-          </p>
+          <div className="auth-brand-small">
+            <div className="brand-mark">SC</div>
+            <div>
+              <div className="brand-name">SmartCampus</div>
+              <div className="brand-sub">Complaint Management System</div>
+            </div>
+          </div>
+
+          <p className="auth-welcome">Welcome back</p>
+          <p className="card-sub">Sign in to continue to your campus portal.</p>
 
           {error ? <Alert kind="error">{error}</Alert> : undefined}
-
-          {mode === "register" ? (
-            <label className="field">
-              Full name
-              <input
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                placeholder="e.g. Aditi Sharma"
-                required
-              />
-            </label>
-          ) : undefined}
 
           <label className="field">
             Email
@@ -109,22 +84,36 @@ export function LoginPage(): ReactNode {
             />
           </label>
 
-          <button className="button" type="submit" disabled={busy}>
-            {busy ? "Please wait…" : mode === "login" ? "Sign in" : "Register"}
+          <button className="button auth-submit" type="submit" disabled={busy}>
+            {busy ? "Please wait…" : mode === "login" ? "Sign In" : "Create Account"}
           </button>
 
-          <button
-            type="button"
-            className="link"
-            onClick={() => {
-              setMode(mode === "login" ? "register" : "login");
-              setError(null);
-            }}
-          >
-            {mode === "login"
-              ? "New student? Create an account"
-              : "Already registered? Sign in"}
-          </button>
+          <div className="auth-switch">
+            <button
+              type="button"
+              className="link"
+              onClick={() => {
+                setMode(mode === "login" ? "register" : "login");
+                setError(null);
+              }}
+            >
+              {mode === "login"
+                ? "New student? Create an account"
+                : "Already registered? Sign in"}
+            </button>
+          </div>
+
+          {mode === "register" ? (
+            <label className="field">
+              Full name
+              <input
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                placeholder="e.g. Aditi Sharma"
+                required
+              />
+            </label>
+          ) : undefined}
         </form>
       </main>
     </div>

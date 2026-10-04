@@ -26,7 +26,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.v1.complaints import _ensure_manage, _ensure_view, _get_complaint
-from app.api.v1.dependencies import require_admin, require_authenticated_user
+from app.api.v1.dependencies import require_admin, require_authenticated_user, require_roles
+from app.core import permissions
 from app.db.session import get_db
 from app.models.identity import Role, User
 from app.models.organization import ComplaintCategory
@@ -105,6 +106,18 @@ def _validate_role(db: Session, role_id: int | None) -> None:
 
 # --- SLA rule CRUD ------------------------------------------------------------
 
+SLA_RULE_READ_ROLES = (
+    permissions.STAFF,
+    permissions.DEPARTMENT_HEAD,
+    permissions.PBL_COORDINATOR,
+    permissions.ADMIN,
+)
+"""SLA rule rows are operational configuration (resolve windows, warning
+percentages, escalation targets). Students never consume them — the complaint
+SLA panel reads ``GET /complaints/{id}/sla`` instead, which stays available to
+everybody who may view the complaint — so the rule list is restricted to the
+roles that actually manage service levels. Writes remain ADMIN-only."""
+
 
 @sla_rules_router.get("", response_model=list[SlaRuleOut])
 def list_sla_rules(
@@ -112,7 +125,7 @@ def list_sla_rules(
     priority: str | None = None,
     is_active: bool | None = None,
     db: Session = Depends(get_db),
-    _current: User = Depends(require_authenticated_user),
+    _current: User = Depends(require_roles(*SLA_RULE_READ_ROLES)),
 ) -> list[SlaRuleOut]:
     """List SLA rules, optionally filtered by category/priority/status."""
     stmt = select(SlaRule).order_by(SlaRule.name)
@@ -161,7 +174,7 @@ def create_sla_rule(
 def get_sla_rule(
     rule_id: uuid.UUID,
     db: Session = Depends(get_db),
-    _current: User = Depends(require_authenticated_user),
+    _current: User = Depends(require_roles(*SLA_RULE_READ_ROLES)),
 ) -> SlaRuleOut:
     """Fetch one SLA rule by ID."""
     return _to_out(_get_rule_or_404(db, rule_id), db)
