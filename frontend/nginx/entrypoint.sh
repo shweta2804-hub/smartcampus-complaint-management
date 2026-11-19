@@ -8,8 +8,8 @@
 # Only ${API_UPSTREAM} and ${PORT} are substituted by envsubst; nginx
 # variables ($host, $uri, $scheme, etc.) are protected by the envsubst allowlist.
 #
-# Local Docker Compose: API_UPSTREAM defaults to api:8000, PORT to 8080.
-# Render: API_UPSTREAM is set to the Render API service host:port,
+# Local Docker Compose: API_UPSTREAM defaults to http://api:8000, PORT to 8080.
+# Render: API_UPSTREAM is set to the backend public URL,
 # and PORT is provided by Render's platform injection.
 set -eu
 
@@ -21,7 +21,7 @@ mkdir -p "$(dirname "$OUTPUT")"
 
 # Set safe defaults for local Docker Compose (no env vars required).
 # Export so envsubst (which reads environment variables) can see them.
-export API_UPSTREAM="${API_UPSTREAM:-api:8000}"
+export API_UPSTREAM="${API_UPSTREAM:-http://api:8000}"
 export PORT="${PORT:-8080}"
 
 # Substitute only the two template variables; leave nginx $vars untouched.

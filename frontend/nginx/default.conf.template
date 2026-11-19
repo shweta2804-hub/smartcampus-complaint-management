@@ -10,8 +10,8 @@
 #
 # NOTE: envsubst does NOT support shell ${VAR:-default} syntax. Defaults are
 # applied in entrypoint.sh (shell) and exported so envsubst can see them.
-# Local Docker Compose: API_UPSTREAM defaults to api:8000, PORT to 8080.
-# Render: API_UPSTREAM is set to the Render API service host:port,
+# Local Docker Compose: API_UPSTREAM defaults to http://api:8000, PORT to 8080.
+# Render: API_UPSTREAM is set to the backend public URL (https://smartcampus-api-l0rv.onrender.com),
 # and PORT is provided by Render's platform injection.
 
 worker_processes auto;
@@ -45,12 +45,14 @@ http {
         root /usr/share/nginx/html;
         index index.html;
 
-        # Proxy API calls to the backend service via API_UPSTREAM.
+        # Proxy API calls to the backend service via API_UPSTREAM (full URL with protocol).
         #   local:   http://api:8000        (docker-compose network name, set in entrypoint.sh)
-        #   render:  http://<api-host>:<api-port>  (Render hostport from fromService)
+        #   render:  https://smartcampus-api-l0rv.onrender.com  (Render public URL)
         location /api/ {
-            proxy_pass http://${API_UPSTREAM};
-            proxy_set_header Host $host;
+            proxy_pass ${API_UPSTREAM};
+            proxy_set_header Host $proxy_host;
+            proxy_ssl_server_name on;
+            proxy_ssl_name $proxy_host;
             proxy_set_header X-Real-IP $remote_addr;
             proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
             proxy_set_header X-Forwarded-Proto $scheme;

@@ -6,7 +6,7 @@
 # The entrypoint renders nginx/default.conf.template into a writable location
 # (/var/cache/nginx/nginx.conf) because the nginx-unprivileged user cannot
 # write to /etc/nginx. Local Docker Compose behavior is preserved: when
-# API_UPSTREAM and PORT are unset, the defaults api:8000 and 8080 apply.
+# API_UPSTREAM and PORT are unset, the defaults http://api:8000 and 8080 apply.
 FROM node:20-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json* ./
