@@ -35,9 +35,8 @@ services:
     runtime: docker
     dockerfilePath: ./backend/Dockerfile
     dockerContext: ./backend
-    envVarGroups:
-      - jwt-shared
     envVars:
+      - fromGroup: jwt-shared
       - key: APP_ENV
         value: production
       - key: API_V1_PREFIX
