@@ -1,0 +1,64 @@
+# SmartCampus frontend — standalone Nginx configuration template.
+#
+# This is a COMPLETE nginx config (suitable for `nginx -c`) so it works with
+# the nginx-unprivileged image where /etc/nginx/conf.d is NOT writable by the
+# nginx user (uid 101). The entrypoint renders this template into a writable
+# location (/var/cache/nginx/nginx.conf) and starts nginx with `-c`.
+#
+# Only ${API_UPSTREAM} and ${PORT} are substituted by envsubst; all nginx
+# variables ($host, $uri, $scheme, etc.) are protected by the envsubst allowlist.
+#
+# NOTE: envsubst does NOT support shell ${VAR:-default} syntax. Defaults are
+# applied in entrypoint.sh (shell) and exported so envsubst can see them.
+# Local Docker Compose: API_UPSTREAM defaults to api:8000, PORT to 8080.
+# Render: API_UPSTREAM is set to the Render API service host:port,
+# and PORT is provided by Render's platform injection.
+
+worker_processes auto;
+error_log /var/log/nginx/error.log warn;
+pid /tmp/nginx.pid;
+
+events {
+    worker_connections 1024;
+}
+
+http {
+    include /etc/nginx/mime.types;
+    default_type application/octet-stream;
+
+    sendfile on;
+    keepalive_timeout 65;
+
+    # Show 404 for missing favicon instead of logging noise.
+    log_format main '$remote_addr - $remote_user [$time_local] "$request" '
+                    '$status $body_bytes_sent "$http_referer" '
+                    '"$http_user_agent"';
+
+    access_log /var/log/nginx/access.log main;
+
+    server {
+        # PORT is injected by the platform (Render) or defaulted in
+        # entrypoint.sh (8080 for local Docker Compose).
+        listen ${PORT};
+        server_name _;
+
+        root /usr/share/nginx/html;
+        index index.html;
+
+        # Proxy API calls to the backend service via API_UPSTREAM.
+        #   local:   http://api:8000        (docker-compose network name, set in entrypoint.sh)
+        #   render:  http://<api-host>:<api-port>  (Render hostport from fromService)
+        location /api/ {
+            proxy_pass http://${API_UPSTREAM};
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+        }
+
+        # SPA fallback for client-side routing.
+        location / {
+            try_files $uri $uri/ /index.html;
+        }
+    }
+}
