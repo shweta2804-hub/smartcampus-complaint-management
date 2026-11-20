@@ -39,4 +39,4 @@ EXPOSE 8000
 # Run Alembic migrations before starting uvicorn so the production database
 # schema is always up to date when the API begins serving traffic.
 # If migrations fail, the container exits and uvicorn never starts.
-CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
+CMD ["sh", "-c", "alembic upgrade head && python -m app.db.seed && exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
